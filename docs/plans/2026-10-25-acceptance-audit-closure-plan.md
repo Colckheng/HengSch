@@ -4,7 +4,7 @@
 > 基线：`ba7c2a3`（tsc / lint 0 警告 / build / 根 test 58+13 / ai:smoke / ai:acceptance 39/39 / reminder:integration 15/15 全绿）。
 > 总原则：先证据后勾选；QA 审计只读、不动代码；每批独立 commit 经用户确认；文档与现场不符先改文档再动手。
 >
-> **收尾状态（2026-10-31）**：批次二完成；批次一 F-1/F-2/F-3 通过、F-4 部分、F-5/F-6 跳过；批次三实测跳过；B-1/B-2/B-3 spike 完成，B-4 三项已修；批次五文档收敛完成；批次六调研完成、待拍板。未验证项均保持未验证。
+> **收尾状态（2026-12-04）**：批次二完成；批次一 F-1/F-2/F-3 通过，F-4/F-5 隔离补测通过、F-6 运行时核对通过但主观观感待确认；批次三纸片锁屏门控与展示标记已实现并通过隔离集成，真实锁屏/多屏/手感仍待人工；B-1/B-2/B-3 spike 完成，B-4 三项已修，SenseVoice 已作可选快速模式接入；批次五文档收敛完成；批次六移动端增强已实现，模拟器复验 64 通过 / 2 失败 / 12 跳过。需人工验收项暂缓，未验证项均保持未验证。**2026-12-04 用户决定跳过真机验收**，剩余项汇总在 `docs/evidence/mobile-enhancements/2026-12-04-device-acceptance-checklist.md`。
 
 ---
 
@@ -55,7 +55,7 @@
 
 - **当场实测**：穿透其他软件、任务栏换位置、锁屏/解锁补弹、单屏缩放 100→150% 切换。
 - **接受风险（文档记档不测）**：副屏拔插/负坐标、混合 DPI（无副屏）。
-- **拍板记档**：纸张质感/揉纸手感（用户肉眼）；`powerMonitor` 锁屏门控=接受现状（唤醒后每秒扫描自然补弹）；`Alt+D` 调试入口=保留 dev-only。
+- **拍板记档**：纸张质感与揉纸手感由用户确认。锁屏门控接受现状，唤醒后依靠每秒扫描补弹。保留未打包时的 `Alt+D`，打包时不注册。保留仅主窗口可调用的 `reminder:preview` IPC，界面无入口，打包产物仍含该接口。
 - 产出：`2026-10-15-paper-reminder-rebuild-taskbook.md` §16 逐条更新 + 勾 `:440` + 可选截图入 evidence；commit。
 
 ## 4. 批次四：新报障与需求（2026-10-25 用户报障）
@@ -77,6 +77,7 @@
 ### B-3 语音提速：SenseVoiceSmall spike
 - **2026-10-30 spike 已完成**：3 夹具 × 5 轮，SenseVoice 中位 2.1–2.3s vs whisper 7.1–7.9s，**提速 3.3–3.4×**（SV 加载占 1.8s、解码 RTF 0.03–0.06，常驻化可再降）；小样本质量 whisper 3/3 对、SV 中英各 1 错词；体积模型 +47.2MiB、运行时 +7.2MiB；许可 sherpa Apache-2.0 + onnxruntime MIT，但 **SV 模型权重=FunASR Model License v1.1 须署名**。报告与证据：[`b3-sensevoice-spike-2026-10-30.md`](../evidence/ai-assistant/b3-sensevoice-spike-2026-10-30.md)。
 - **决策（2026-10-31 拍板）**：选 **A 双后端共存**——默认 whisper，AI 设置提供 SenseVoice 快速模式。落地前补真实中文待办语音对比；应用「关于/致谢」须署名 FunASR Model License v1.1。集成实现另立批次，不在本收尾计划内插入。
+- **第七阶段集成**：设置切换、真人录音复测、打包体积和授权状态见[集成证据](../evidence/ai-assistant/sensevoice-integration-2026-11-22.md)。
 - 现状：whisper small-q5_1 已 `-t 8`（11s 夹具 8s→5s），仍是 CPU 自回归推理。
 - **方案**：SenseVoiceSmall（非自回归、中英日韩粤+标点）**whisper-cli 跑不了**，需引入 **sherpa-onnx** 运行时。
 - **步骤**：① Spike：sherpa-onnx Windows x64 CLI + 模型下载（URL+sha256、hf-mirror），用 `scripts/fixtures/jfk.wav` 实测耗时/出字对比 whisper；② 集成设计：`voice-service` 抽后端选择、AI 设置加模型下拉（whisper-small / sensevoice-small 双后端、默认 whisper）；③ 核实打包体积与许可；④ 门禁 + A/B 计时入证据。

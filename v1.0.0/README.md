@@ -145,7 +145,8 @@ ssh2 连接 → `ext_openssh_expandPath` 展开 `~/` → 读远端 → `mergeSyn
 
 1. `npx tsc --noEmit`
 2. `npm run lint`（零警告）
-3. 仓库根 `npm test`（本端 87 项 + shared-logic 140 项 + sync-bridge 13 项；shared-logic 覆盖本端复用的合并 / 循环续期 / 监测询问逻辑）
+3. 仓库根 `npm test`（本端 92 项 + shared-logic 144 项 + sync-bridge 13 项；shared-logic 覆盖本端复用的合并 / 循环续期 / 监测询问逻辑）
+4. `npm run monitor:recurring`（监测循环任务去重回归 10 项；改动 `monitor-service` / `isProgressStale` / `toggleTodoStatus` 时必跑）
 
 ## 已知问题
 

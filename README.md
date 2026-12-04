@@ -26,7 +26,7 @@ HengSch Todo 不是一个「打开就写、关掉就忘」的清单工具。它�
 
 | 能力 | 实现位置 |
 |---|---|
-| 待办：一次性 / 循环（每天·每周·每月·自定义天数），完成切换自动续期 | `src/renderer/context/TodoContext.tsx`、`packages/shared-logic/src/todo-utils.ts` 的 `calculateNextDueDate` / `toggleTodoStatus` |
+| 待办：一次性 / 循环（每天·每周·每月·自定义天数），完成当前周期即推进下一周期 | `src/renderer/context/TodoContext.tsx`、`packages/shared-logic/src/todo-utils.ts` 的 `advanceRecurringTodo` / `toggleTodoStatus` |
 | 分组：建 / 改 / 删 / 颜色 / 筛选，默认「未分类」不可删 | `src/renderer/context/GroupContext.tsx`、`components/GroupManagerModal.tsx` |
 | 拖拽排序（HTML5 原生拖放） | `src/renderer/components/TodoList.tsx`、`TodoCard.tsx` |
 | 小窗模式：紧凑视图，上限 640×560，独立记忆位置大小 | `src/main/index.ts`（`COMPACT_MAX_W=640` / `COMPACT_MAX_H=560`） |
@@ -90,7 +90,7 @@ HengSch Todo 不是一个「打开就写、关掉就忘」的清单工具。它�
 |---|---|---|---|---|
 | **桌面** | `v1.0.0/` | `1.1.0`（`v1.0.0/package.json`） | Electron 30 · React 18 · Vite 5 · TypeScript · electron-builder（NSIS x64） | 可用：待办 / 分组 / 小窗贴边 / 进程监测 / 纸片提醒 / AI 管家 / SFTP 同步 |
 | **Web** | `v1.1.0-web/` | `1.1.0`（`v1.1.0-web/package.json`） | Vite 5 · React 18 · TypeScript · vite-plugin-pwa | 可用：Swiss UI · PWA · HTTP 同步 · 响应式 |
-| **移动** | `v1.1.0-an/` | `app.json` = `1.1.0`（包 `package.json` 为 Expo 占位 `0.0.1`） | Expo 51 · RN 0.74.5 · React 18.2 · expo-notifications | 可用：待办 / 分组 / HTTP 同步 / 本机提醒 / 左滑手势 / Android 小组件 |
+| **移动** | `v1.1.0-an/` | `app.json` = `1.1.0`（包 `package.json` 为 Expo 占位 `0.0.1`） | Expo 51 · RN 0.74.5 · React 18.2 · expo-notifications | 可用：待办 / 分组 / HTTP 同步 / 本机提醒 / 左滑手势 / Android 小组件；循环续期已统一为“完成即续期”，新 APK 模拟器复验通过，真机验收由用户决定跳过（未验证项见 `docs/evidence/mobile-enhancements/2026-12-04-device-acceptance-checklist.md`） |
 | **同步桥** | `services/sync-bridge/` | `1.0.0`（private） | Node ≥18 · 零依赖 HTTP 网关 | 可用：提供 systemd 单元与部署文档，自行部署 |
 
 ### 版本体系说明
@@ -217,7 +217,7 @@ npm start              # node src/server.js，默认监听 0.0.0.0:8642
 | `npm run build` | = `build:web`，**只构建 Web 端**（`tsc && vite build`），不构建桌面端 |
 | `npm run build:web` | `npm run build --workspace=v1.1.0-web` → Web 端 `tsc && vite build` |
 | `npm run build:packages` | `npm run build --workspaces --if-present` → 实际构建**所有 workspace**（桌面 `tsc && vite build`、Web、三个 shared 包 `tsc`）。⚠️ 干净检出上会失败：workspace 顺序里 `shared-logic` 的 `tsc` 早于 `shared-types`，找不到 `@hengsch/shared-types` 的 `dist` 类型；需先单独构建 `packages/shared-types` |
-| `npm test` | `npm test --workspaces --if-present && npm run test:bridge && npm run check:shared` → 桌面 87 项 + shared-logic 140 项 + 桥 13 项，最后校验移动端副本未漂移 |
+| `npm test` | `npm test --workspaces --if-present && npm run test:bridge && npm run check:shared` → 桌面 92 项 + shared-logic 144 项 + 桥 13 项，最后校验移动端副本未漂移 |
 | `npm run test:bridge` | `npm test --prefix services/sync-bridge` → `node --test`，13 项 |
 | `npm run check:shared` | `npm run check:shared --prefix v1.1.0-an` → 比对 `v1.1.0-an/shared/` 与 `packages/*/src`，退出码 0 = 一致 |
 | `npm run sync-shared` | `npm run sync-shared --prefix v1.1.0-an` → 把 `packages/*/src` 拷进 `v1.1.0-an/shared/`，并把 `@hengsch/shared-types` 导入改写成相对路径 |
@@ -232,10 +232,11 @@ npm start              # node src/server.js，默认监听 0.0.0.0:8642
 | `npm run build` | `tsc && vite build`（渲染层 3 个 HTML 入口 index/ask/paper + 4 个主进程/预加载脚本） |
 | `npm run electron:build` | `whisper:fetch && build && electron-builder` → NSIS x64 安装包，产物 `release/` |
 | `npm run whisper:fetch` / `whisper:fetch-model` | 拉取 whisper.cpp v1.9.2 预编译 exe（sha256 校验）/ 模型 |
-| `npm test` | `node scripts/test-paper-lab.cjs`：esbuild 打包 6 个测试文件后 `node --test`，87 项 |
+| `npm test` | `node scripts/test-paper-lab.cjs`：esbuild 打包 7 个测试文件后 `node --test`，92 项 |
 | `npm run lint` / `npm run format` | ESLint 零警告 / Prettier 格式化 |
 | `npm run paper:dev` / `paper:build` / `paper:desktop` / `paper:smoke` / `paper:record` | 纸片原型实验室（Vite / Electron / 冒烟 / 录屏） |
-| `npm run reminder:integration` | 纸片提醒生产链路集成检查（Electron，隔离 userData，15 项断言） |
+| `npm run reminder:integration` | 纸片提醒生产链路集成检查（Electron，隔离 userData，18 项断言） |
+| `npm run monitor:recurring` | 监测循环任务去重回归（Electron，隔离 userData，10 项断言；模拟重启） |
 | `npm run ai:acceptance` | AI 抽屉手工剧本自动化验收（需先 `npm run build`；`-- --no-screenshots` 可跳过截图） |
 | `npm run ai:smoke` | AI 服务 Node 侧冒烟（内置假 DeepSeek，不联网） |
 
@@ -329,18 +330,19 @@ Web 端  ──HTTP GET/PUT────────────────┤  
 
 | 套件 | 命令 | 数量 | 状态 |
 |---|---|---|---|
-| 桌面端 | `cd v1.0.0 && npm test` | **87 项**（esbuild 打包 6 个 `*.test.ts(x)` 后 `node --test`：`ai-service` / `ai-tools` / `ai-flow` / `reminder-command` / `gesture` / `PaperBin`） | 全部通过 |
-| 共享逻辑 | `cd packages/shared-logic && npm test`（vitest） | **140 项**（`sync` 29 · `monitor` 40 · `todo-utils` 35 · `reminder` 19 · `reminder-schedule` 17） | 全部通过 |
+| 桌面端 | `cd v1.0.0 && npm test` | **92 项**（esbuild 打包 7 个 `*.test.ts(x)` 后 `node --test`：`ai-service` / `ai-tools` / `ai-flow` / `reminder-command` / `reminder-queue` / `gesture` / `PaperBin`） | 全部通过 |
+| 共享逻辑 | `cd packages/shared-logic && npm test`（vitest） | **144 项**（`sync` 29 · `monitor` 42 · `todo-utils` 36 · `reminder` 20 · `reminder-schedule` 17） | 全部通过 |
 | 同步桥 | `cd services/sync-bridge && npm test`（`node --test`） | **13 项**（鉴权 / etag 409 / 原子写 / 并发 PUT / 回读 / CORS / 413 / 400 / 404 / 405） | 全部通过 |
-| 一次性全跑 | 仓库根 `npm test` | **240 项** = 87 + 140 + 13，末尾附 `check:shared` 副本一致性校验 | 全部通过 |
+| 一次性全跑 | 仓库根 `npm test` | **249 项** = 92 + 144 + 13，末尾附 `check:shared` 副本一致性校验 | 全部通过 |
 | 移动端 | `npx tsc --noEmit` + `npm run check:shared` | 无独立单测，业务逻辑由 shared-logic 覆盖 | 通过 |
 
 额外验收脚本（**不在** `npm test` 内）：
 
 | 命令 | 内容 |
 |---|---|
-| `npm run reminder:integration`（桌面） | 纸片提醒生产链路 15 项断言，证据落在 `docs/evidence/paper-reminder-rebuild/production-integration.json` |
-| `npm run ai:acceptance`（桌面） | AI 抽屉手工剧本自动化验收，报告 `docs/evidence/ai-assistant/ai-acceptance-report.json`（39 项断言，0 渲染错误） |
+| `npm run reminder:integration`（桌面） | 纸片提醒生产链路 18 项断言（含锁屏排队、解锁补弹、展示标记），证据落在 `docs/evidence/paper-reminder-rebuild/production-integration.json` |
+| `npm run monitor:recurring`（桌面） | 监测自动完成循环任务的去重回归 10 项断言（隔离 userData、真实 tick、模块重载模拟重启），证据 `docs/evidence/mobile-enhancements/2026-12-04-monitor-recurring.json` |
+| `npm run ai:acceptance`（桌面） | AI 抽屉手工剧本自动化验收；2026-12-04 为 62 项断言、0 渲染错误，报告 `docs/evidence/ai-assistant/ai-acceptance-report-2026-12-04.json`（`-- --no-screenshots` 可跳过截图） |
 | `npm run ai:smoke`（桌面） | AI 服务 Node 侧冒烟，内置假 DeepSeek |
 | `bash services/sync-bridge/scripts/probe.sh http://<IP>:8642 <TOKEN>` | 部署验收探针 **9 项**（health / 鉴权 / 幂等 PUT / 回读 / stale etag 409 / DELETE 405 / 未知路径 404） |
 

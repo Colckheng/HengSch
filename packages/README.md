@@ -18,11 +18,12 @@ HengSch 项目的共享代码包，Monorepo 架构，供桌面端、Web 端、�
 
 ### @hengsch/shared-logic
 
-共享业务逻辑（纯函数，ESM 输出，vitest 单测，根 `npm test` 共 140 项）：
+共享业务逻辑（纯函数，ESM 输出，vitest 单测，根 `npm test` 共 144 项）：
 
 - `todo-utils.ts`
   - `calculateNextDueDate`：计算循环任务下次到期
-  - `toggleTodoStatus`：完成切换（循环任务续期）
+  - `toggleTodoStatus`：完成切换；循环任务完成即调用 `advanceRecurringTodo` 推进下一周期（提前完成也跨一轮），恢复已完成项不重复推进
+  - `advanceRecurringTodo`：循环任务续期纯函数，保时刻重算 `nextDueDate` 与 `remindAt`
   - `sortTodosByStatus` / `filterTodosByGroup`
   - `generateTodoId` / `generateGroupId`
 - `sync.ts`（云同步核心，详见 [../docs/sync.md](../docs/sync.md)）
@@ -97,5 +98,5 @@ import type { IStorage } from '@hengsch/shared-storage';
 
 - TypeScript 编写；包间可相互依赖（`shared-logic` → `shared-types`）
 - **改业务逻辑一律改 `packages/`**，然后：桌面 / Web 直接生效（源码直引，改完刷新即可）；移动端跑 `npm run sync-shared`
-- 修改后必跑根目录 `npm test`（桌面 87 + shared-logic 140 + 同步桥 13）
+- 修改后必跑根目录 `npm test`（桌面 92 + shared-logic 144 + 同步桥 13）
 - 输出为 ESM（兼容 Vite/Rollup 命名导出；历史上曾因 CommonJS 出过解析问题）

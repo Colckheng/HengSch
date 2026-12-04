@@ -22,12 +22,12 @@ Android / iOS 待办应用：Expo + React Native，Swiss UI，HTTP 云同步。�
 - 重排时机：初始化完成、待办变化（300ms 防抖）、回到前台、同步合并。
 - 点击通知打开对应待办详情；已删除/未同步的 id 静默忽略。
 - 权限：Android 13+ 通知权限；Android 12+ 精确闹钟权限被拒时使用系统近似时间。
-- 限制：应用被杀时由系统投递；重启手机后是否保留以真机实测为准，不保留则启动时重排，未打开应用期间的提醒可能漏。
+- 限制：应用被杀时由系统投递；重启手机后是否保留以真机实测为准，不保留则启动时重排，未打开应用期间的提醒可能漏。**该真机项未验证**：用户已决定跳过真机验收，见 `docs/evidence/mobile-enhancements/2026-12-04-device-acceptance-checklist.md`。
 
 ### 左滑手势
 
 - 左滑超过阈值露出动作条；横向位移不够时纵向滚动与点击详情保持原行为。
-- 「完成」走 `toggleTodoStatus`；「稍后 1h」把 `remindAt` 改为当前 +1 小时并清 `remindedAt`；「删除」二次确认后打墓碑。
+- 「完成」走 `toggleTodoStatus`：循环任务立即推进下一周期并保持 pending（提前完成也跨一轮），一次性任务标 completed；「稍后 1h」把 `remindAt` 改为当前 +1 小时并清 `remindedAt`；「删除」二次确认后打墓碑。
 
 ### 桌面小组件（Android）
 

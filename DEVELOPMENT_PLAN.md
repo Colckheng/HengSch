@@ -108,7 +108,7 @@
 - **HTTP 云同步**（与 Web 同构状态机：5s 首拍 / 60s 周期 / 退避 / 409 重试）；`usesCleartextTraffic` 允许 HTTP 桥。
 - APK 交付：本地 gradle `assembleRelease`（主通道）或 EAS preview；交付物 `HengSch-Todo-v1.1.0.apk`。
 - 门禁：`npx tsc --noEmit`（无独立单测，业务逻辑由根测试覆盖）。
-- 后续增强（**已实现，待真机验收**）：本地通知 / 到期提醒、滑动手势、Android 桌面小组件；通知/手势/小组件代码与 APK 已就绪，真机验收记录见 `docs/evidence/mobile-enhancements/`。
+- 后续增强（**已实现，模拟器复验完成，真机验收由用户决定跳过**）：本地通知 / 到期提醒、滑动手势、Android 桌面小组件；通知/手势/小组件代码与 APK 已就绪，2026-11-22 模拟器复验 64 通过 / 2 失败 / 12 跳过，真机未验证项见 `docs/evidence/mobile-enhancements/2026-12-04-device-acceptance-checklist.md`。
 
 ---
 
@@ -129,7 +129,7 @@
 4. **第四阶段：v1.1.0-an**（已完成）——Expo 工程 + 核心功能 + HTTP 同步 + APK。
 5. **第五阶段：云同步体系**（已完成）——shared-logic 合并、sync-bridge 服务、桌面 SFTP、三端配对。
 6. **第六阶段：硬化与运维**（已完成）——桥 CORS、nginx 自托管、移动端响应式、8 项 bug 修复、文件清理、文档补齐。
-7. **第七阶段：AI 待办管家与验收收尾**（进行中）——阶段 A–G、B-1/B-2、B-3 spike、B-4 QA 三项已完成；阶段 F 手测 F-1/F-2/F-3 通过、F-4 部分、F-5 跳过、F-6 仅静态；纸片 §16 实测跳过（未验证项保持未验证）；移动端通知/手势/小组件已实现并出 APK，待真机验收。
+7. **第七阶段：AI 待办管家与验收收尾**（**已收尾；真机验收由用户决定跳过**）——阶段 A–G、B-1/B-2、B-3 spike、B-4 QA 三项已完成；AI 打字/语音/进程预填手测通过，11 月 22 日降级补测 9 项（8 通过、1 项主观观感跳过）；SenseVoice 已作为可选快速模式接入，默认仍为 Whisper，单条真人录音约 3.09 倍提速，带模型包尚未正式发布；纸片 §16 复测 11 项（6 通过、5 跳过），锁屏/休眠门控与 `shownAt` 展示标记已于 12 月 4 日实现并通过隔离集成；移动端通知/手势/小组件已实现并出 APK，模拟器复验 78 项（64 通过、2 失败、12 跳过），两项循环续期失败已于 12 月 4 日统一为“完成即续期”并用新 APK 复验通过，同时修正监测自动完成循环任务在重启后重复触发的问题，并新增隔离回归 `npm run monitor:recurring`（10 项，含反向对照）。**12 月 4 日用户明确决定跳过真机验收**，剩余真机项整理为 `docs/evidence/mobile-enhancements/2026-12-04-device-acceptance-checklist.md`，全部保持未验证，不记为通过。
 
 ---
 
@@ -149,7 +149,7 @@
   - 仓库文件清理（日志 / tsbuildinfo / docs 旧稿 / vercel·netlify 配置）；
   - 文档体系补齐：根 README、docs/{architecture,sync,deployment}.md、三端 + 桥 + packages README、本文档状态刷新（该批工作于 2026-10-18 随本轮提交入库）。
 - 2026-10-18：桌面端到点纸片提醒上线（新增 remindAt / remindLeadMs / reminderSettings 字段、每秒到点扫描与补弹队列、全屏透明 overlay 纸片手势「完成/稍后/丢纸篓」、提醒设置「当前提醒」面板、npm run reminder:integration 15 项集成检查）；界面文案精简、置顶提级 screen-saver、静止纸片 14px/s 游走（修复边缘死锁与 reduce-motion 短路）；README 与 docs/architecture.md 同步，docs/evidence/paper-reminder-rebuild/ 证据入库，五项门禁全绿。
-- 2026-10-24：桌面端 AI 待办管家全量落地（任务书阶段 A–G）——DeepSeek 工具循环 + 提案确认卡（批量串行确认、取消改要求/跳过、两档详细程度）、串行对话流与循环提醒时刻选择（推进保时刻）、本地 whisper 语音转文字（官方 v1.9.2 exe + ggml-small-q5_1 模型，hf-mirror 下载带 sha256 校验，打包只含 exe 不含模型）、AI 监测判定（开关默认关，8s 超时降级，抽屉内问/小窗双路径）；§8 手工剧本自动化验收 39 项断言（scripts/ai-acceptance.cjs），ai-smoke 增语音场景；五项门禁 + ai:smoke + ai:acceptance 全绿。
+- 2026-10-24：桌面端 AI 待办管家全量落地（任务书阶段 A–G）——DeepSeek 工具循环 + 提案确认卡（批量串行确认、取消改要求/跳过、两档详细程度）、串行对话流与循环提醒时刻选择（推进保时刻）、本地 whisper 语音转文字（官方 v1.9.2 exe + ggml-small-q5_1 模型，hf-mirror 下载带 sha256 校验，打包只含 exe 不含模型）、AI 监测判定（开关默认关，8s 超时降级，抽屉内问/小窗双路径）；§8 手工剧本自动化验收 39 项断言（scripts/ai-acceptance.cjs），ai-smoke 增语音场景；五项门禁 + ai:smoke + ai:acceptance 全绿。该 39 项为当时基线，现为 62 项。
 - 2026-10-25：
   - AI 交互三改：小SOU 改名、提案卡 ai-pop 动画、语音 whisper `-t 8` 与识别进度（提交 `ba7c2a3`）；
   - 修复 invoke 应答与流式 chunk 跨通道竞态导致的双气泡（`mergeIntoLastAssistant`）；
@@ -161,8 +161,14 @@
   - B-3 SenseVoiceSmall spike：3 夹具 × 5 轮，中位 2.1–2.3s vs whisper 7.1–7.9s（提速 3.3–3.4×）；**拍板路线 A：双后端共存**（默认 whisper，SenseVoice 快速模式；集成另立批次，落地前补真实中文待办语音对比并署名 FunASR 许可）；证据与无头门禁入库（`56ace55`）。
 - 2026-10-31：
   - 阶段 F 手测：F-1 打字全链路通过，期间修复 remindAt 时区（ISO 带偏移由主进程解析）、取消未移出主进程队列、新会话残留终态卡、「在吗」模型臆测旧卡（`2374429`）；F-2 语音往返通过；F-3 进程预填通过，修复进程上下文 60→200 截断（`82dc138`）；
-  - F-4 监测三态部分完成：ask（抽屉内询问）/ keep / 用户裁决 complete 已见；四种降级用户决定跳过；F-5 三种降级跳过；F-6 仅静态核对令牌色/直角/发丝线，主观视觉未确认；纸片 §16 实测用户决定跳过，未验证项保持未验证；
+  - F-4 监测三态部分完成：ask（抽屉内询问）/ keep / 用户裁决 complete 已见；四种降级用户决定跳过；F-5 三种降级跳过；F-6 仅静态核对令牌色/直角/发丝线，主观视觉未确认；纸片 §16 实测用户决定跳过，未验证项保持未验证（11-22 已隔离复测，见同日记录）；
   - B-4 QA 三项修复：U-4 重试来源、U-7.4 窄屏 60px、F-5 生成中锁卡（`110d958`）；AI 验收 60/60、桌面 79、共享 105、桥 13、提醒 15/15；
   - 手机端三步增强：本地到期提醒（expo-notifications、权限/渠道、shared-logic 排程、设置弹窗、点击进详情）、左滑完成/删除/稍后、Android 只读小组件（Kotlin provider + 数据桥）；shared-logic 114 项测试通过，APK 构建通过（`docs/evidence/mobile-enhancements/2026-10-31-build.md`），**待真机验收**；
   - 清理测试待办；移动端增强进入已排期（本地通知 / 小组件 / 滑动手势三选一，先出调研对比）。
 - 2026-11-01：手机端增强收尾修复——提醒开关/权限/已排数收敛到 `ReminderContext`（设置弹窗不再各自维护状态）、通知点击处理后清除 last response、滑动手势改用 ref 最新回调、已完成待办显示「恢复」并禁用稍后、小组件刷新切主线程；应用图标按桌面端 H 标重制（白底黑 H 红块，方形/圆形/自适应），通知小图标/强调色补齐；重打 APK（60,323,400 bytes，sha256 `a6202de9…`)；根测试/shared/mobile tsc 通过，真机验收待做。
+- 2026-11-22：第七阶段隔离复验与收尾——AI 降级补测 9 项（8 通过、1 主观观感跳过），SenseVoice 双后端设置切换、真实单条中文录音 A/B（中位 1.995s vs Whisper 6.164s，约 3.09 倍）、构建与许可署名核对完成，默认仍 Whisper，带模型包仅本地验收；纸片 §16 复测 11 项（6 通过、5 跳过），纠正 125% 缩放旧记录，单屏原生穿透与纸片点击连续三轮通过，锁屏门控与独立展示标记差距保留；移动端模拟器复验 78 项（64 通过、2 失败、12 跳过），循环续期语义与小组件视觉待产品确认，真机、生产同步及桌面/Web 真实配对未验。
+- 2026-12-04：纸片提醒可靠性补齐——主进程接入 `powerMonitor` 锁屏/解锁/挂起/恢复，锁屏期间只入队不弹新纸片；`openPaperReminders` 新增可选 `shownAt`，渲染层应用纸片列表后回执，提醒面板区分“已展示 / 排队中”。新增 `reminder-queue` 单测 5 项（桌面测试 92）、纸片集成 18 项（新增锁屏排队、解锁补弹、展示标记）；真实 Windows 锁屏、多屏、混合 DPI 与纸张手感仍保持未验证。
+- 2026-12-04：循环续期语义统一——三端共享 `toggleTodoStatus` 改为“循环任务完成即推进下一周期”，提前完成也跨过一轮；恢复已完成项只回到待办，不重复跳周期。纸片完成命令同步走该规则。另修正监测自动完成循环任务后，重启时被 `isProgressStale` 误判为“被撤销的自动完成”而当天重复触发的问题（新增 `cycleAdvanced` 判断）。共享逻辑 144 项测试通过，移动端 shared 副本已同步。新 APK（`58710ef8…`，四种 ABI）已在 Pixel 6 / API 34 模拟器复验 3.02 / 9.03 通过：完成后保持 PENDING，提醒排程 27 条未撤销；证据 `docs/evidence/mobile-enhancements/2026-12-04-recurring-acceptance.md`。真机与生产同步仍未验证。
+- 2026-12-04：监测重复触发回归补齐——新增隔离回归脚本 `v1.0.0/scripts/monitor-recurring.cjs`（隔离 userData、真实 `monitor-service` tick + 真实 `tasklist`、渲染层同款 `toggleTodoStatus` 回执、模块重载模拟重启），10 项断言通过：循环任务自动完成后保持待办并推进下一周期；重启后进度保留、不重复发 `monitor:completed`、不二次推进周期；非循环任务撤销后的僵死态仍重置进度。已做反向对照：去掉 `cycleAdvanced` 判断后脚本在第 6 项断言失败，确认该回归有效。证据 `docs/evidence/mobile-enhancements/2026-12-04-monitor-recurring.json`（证据说明 `docs/evidence/mobile-enhancements/2026-12-04-monitor-recurring.md`）。仍未覆盖真实开机自启、真实跨天切换与真机监测。
+- 2026-12-04：清理模拟器验收残留——在 HengSch_QA_API34 上通过应用内删除流程清掉 RecurringTest1204 / RecurringReminder1204（转为墓碑），对应系统闹钟与通知预排已消失，小组件 pendingCount 32 → 30；清理前应用数据备份在仓库外 D:\todo\.hengsch-backups\emulator-qa-20261204\app-data.tar。其余 30 条 11 月模拟器 QA 数据保留未动；测试同步桥当时未运行，墓碑待下次同步传播。
+- 2026-12-04：真机验收清单整理与跳过决定——把散落在手机端清单、纸片 §16、AI 收尾计划里的未验证项汇总为 docs/evidence/mobile-enhancements/2026-12-04-device-acceptance-checklist.md（8 节：环境、通知投递、权限降级、循环、手势、小组件、真实生产同步、Windows 纸片）。用户明确表示不验收、直接跳过，因此第七阶段状态改为「已收尾；真机验收由用户决定跳过」，所有真机项保持未验证，不记为通过；手机端主清单与验收结论同步标注。

@@ -62,7 +62,7 @@ HengSch/
 
 | 模块 | 核心导出 | 单测覆盖 |
 |---|---|---|
-| `todo-utils.ts` | `calculateNextDueDate`, `toggleTodoStatus`, `sortTodosByStatus`, `filterTodosByGroup`, `generateTodoId/GroupId` | ✅ |
+| `todo-utils.ts` | `calculateNextDueDate`, `advanceRecurringTodo`, `toggleTodoStatus`, `sortTodosByStatus`, `filterTodosByGroup`, `generateTodoId/GroupId` | ✅ |
 | `sync.ts` | `normalizeSynced`, `pickWinner` (LWW), `mergeSyncStates`, `parseSyncFile`, `TOMBSTONE_TTL_MS=30d` | ✅ 29项 |
 | `monitor.ts` | 进程监测进度、退出沿检测、询问裁决 | ✅ |
 
@@ -142,14 +142,15 @@ Provider 嵌套：**GroupProvider → TodoProvider → SyncProvider → UI**
 |---|---|
 | `index.ts` | 窗口生命周期、小窗/贴边/缩入状态机（吸附 16px、窄边 4px、悬停弹出 6px、动画 180ms、多显示器 workArea）、单实例锁、关闭=隐藏托盘、before-quit 统一收尾、IPC |
 | `sync-service.ts` | SFTP 同步 (ssh2、密钥对生成、原子写+回读校验、周期调度) |
-| `monitor-service.ts` | 30s 轮询 tasklist、达标自动完成、进程退出沿询问、撤销回滚、僵死态自愈、计划任务日志、7天日志保留；AI 监测判定（开关、8s 超时降级、抽屉内问/小窗） |
+| `monitor-service.ts` | 30s 轮询 tasklist、达标自动完成、进程退出沿询问、撤销回滚、僵死态自愈（循环任务完成即续期用 `cycleAdvanced` 豁免重置）、计划任务日志、7天日志保留；AI 监测判定（开关、8s 超时降级、抽屉内问/小窗） |
 | `ai-service.ts` | DeepSeek 网关：系统提示装配、SSE 流式工具循环、提案暂存队列（TTL/续期）、设置读写与连通测试、监测判定请求 |
 | `ai-tools.ts` | 提案校验与落盘纯函数（create/update/delete、批量原子入队、commit 二次校验、墓碑） |
 | `voice-service.ts` | 本地 whisper：模型状态/下载（sha256 校验+进度）、spawn 识别、超时控制 |
 | `ask-window.ts` | 独立询问小窗（无边框置顶、串行队列、IPC、退出强结算 cancel） |
-| `reminder-service.ts` | 每秒到点扫描、提醒队列与 `openPaperReminders` 本机持久化、重启/跨日补弹、动作执行入口 `runReminderAction` |
+| `reminder-service.ts` | 每秒到点扫描、提醒队列与 `openPaperReminders` 本机持久化、重启/跨日补弹、锁屏/休眠门控、`shownAt` 展示标记、动作执行入口 `runReminderAction` |
+| `reminder-queue.ts` | 纸片队列纯逻辑：会话门控、展示标记、队列比较（可单测，不依赖 Electron） |
 | `reminder-command.ts` | 动作纯函数：校验实例与时间后同步写 electron-store，先写盘后应答，幂等 |
-| `paper-window.ts` | 桌面纸片 overlay（单个全屏透明窗、`screen-saver` 级置顶、16ms 光标比对切换鼠标穿透、按住保持捕获、dev 试用纸片 `previewPaper`） |
+| `paper-window.ts` | 桌面纸片 overlay（单个全屏透明窗、`screen-saver` 级置顶、16ms 光标比对切换鼠标穿透、按住保持捕获、`reminder-paper:shown` 展示回执、dev 试用纸片 `previewPaper`） |
 | `tray.ts` | 系统托盘（左键显示/右键菜单、图标缺失静默跳过） |
 | `auto-start.ts` | 开机自启（exec-paths / LaunchAgents / desktop autostart） |
 | `preload.ts` | contextIsolation 下白名单暴露 API |
@@ -205,7 +206,7 @@ Swiss UI 组件 + Context + 原生 HTML5 拖拽排序 + `WindowControls` 无边�
 
 | 层 | 命令 | 覆盖 |
 |---|---|---|
-| shared-logic | `npm test` (vitest) | LWW、墓碑、孤儿改绑、排序收敛、monitor (140 项) |
+| shared-logic | `npm test` (vitest) | LWW、墓碑、孤儿改绑、排序收敛、monitor (144 项) |
 | sync-bridge | `cd services/sync-bridge && npm test` | 鉴权、etag/409、原子写、并发 PUT、CORS、413/400/404/405 (13 项) |
 | 桌面 | `npx tsc --noEmit` + `npm run lint` | 类型 + ESLint 零警告 |
 | Web | `npx tsc --noEmit` + `npm run build` | 严格类型 + 生产构建 (含 PWA) |
