@@ -122,7 +122,7 @@ deleted: true + 刷新 updatedAt → 同步合并防复活 → 30 天 TTL 后合
 
 ```
 Context + useReducer
-├── TodoContext    → 增删改查、完成切换、排序、applySyncedTodos
+├── TodoContext    → 增删改查、完成切换（循环任务完成即续期）、排序、applySyncedTodos
 ├── GroupContext   → 分组 CRUD、applySyncedGroups
 ├── WindowContext  → 仅桌面：置顶/小窗/最小化 UI 状态
 └── SyncContext    → 同步状态机、周期调度、配置
@@ -145,7 +145,7 @@ Provider 嵌套：**GroupProvider → TodoProvider → SyncProvider → UI**
 | `monitor-service.ts` | 30s 轮询 tasklist、达标自动完成、进程退出沿询问、撤销回滚、僵死态自愈（循环任务完成即续期用 `cycleAdvanced` 豁免重置）、计划任务日志、7天日志保留；AI 监测判定（开关、8s 超时降级、抽屉内问/小窗） |
 | `ai-service.ts` | DeepSeek 网关：系统提示装配、SSE 流式工具循环、提案暂存队列（TTL/续期）、设置读写与连通测试、监测判定请求 |
 | `ai-tools.ts` | 提案校验与落盘纯函数（create/update/delete、批量原子入队、commit 二次校验、墓碑） |
-| `voice-service.ts` | 本地 whisper：模型状态/下载（sha256 校验+进度）、spawn 识别、超时控制 |
+| `voice-service.ts` | 本地语音双后端：默认 whisper.cpp，可选 SenseVoiceSmall（sherpa-onnx）；模型状态/下载（sha256 校验+进度）、spawn 识别、超时控制、`setVoiceEngine` 持久化选择 |
 | `ask-window.ts` | 独立询问小窗（无边框置顶、串行队列、IPC、退出强结算 cancel） |
 | `reminder-service.ts` | 每秒到点扫描、提醒队列与 `openPaperReminders` 本机持久化、重启/跨日补弹、锁屏/休眠门控、`shownAt` 展示标记、动作执行入口 `runReminderAction` |
 | `reminder-queue.ts` | 纸片队列纯逻辑：会话门控、展示标记、队列比较（可单测，不依赖 Electron） |
@@ -184,6 +184,10 @@ Swiss UI 组件 + Context + 原生 HTML5 拖拽排序 + `WindowControls` 无边�
 | 网络 | `usesCleartextTraffic: true` (允许 HTTP 桥) |
 | 组件/Context | 与 Web 同构命名 (`AddTodoModal` 等)，触屏原生实现 |
 | 同步状态 | `SyncStatusFooter` (状态机芯片 + 点击进设置) |
+| 到期提醒 | `expo-notifications` + `ReminderContext`；排程走 shared-logic 的 `buildReminderSchedule`（单次按 `remindAt`，循环预排未来 7 天、最多 50 条） |
+| 左滑手势 | `SwipeableTodoRow` 用 `onMoveShouldSetPanResponderCapture`（阈值 6px），露出「完成 / 稍后1h / 删除」 |
+| 桌面小组件 | Kotlin `TodoWidgetProvider` + `WidgetBridgeModule`，只读摘要（待办数 + 前 3 条标题 + 更新时间） |
+| 循环续期 | 与桌面共用 `toggleTodoStatus` / `advanceRecurringTodo`，完成即推进下一周期并保持 pending |
 | 构建 | 本地 `android/gradlew` 或 EAS (`eas.json` preview APK) |
 
 ---
@@ -208,9 +212,12 @@ Swiss UI 组件 + Context + 原生 HTML5 拖拽排序 + `WindowControls` 无边�
 |---|---|---|
 | shared-logic | `npm test` (vitest) | LWW、墓碑、孤儿改绑、排序收敛、monitor (144 项) |
 | sync-bridge | `cd services/sync-bridge && npm test` | 鉴权、etag/409、原子写、并发 PUT、CORS、413/400/404/405 (13 项) |
-| 桌面 | `npx tsc --noEmit` + `npm run lint` | 类型 + ESLint 零警告 |
+| 桌面单测 | `cd v1.0.0 && npm test` | esbuild 打包 7 个测试文件后 `node --test`（92 项） |
+| 桌面 | `npx tsc --noEmit` + `npm run lint` + `npm run build` | 类型 + ESLint 零警告 + 生产构建 |
 | Web | `npx tsc --noEmit` + `npm run build` | 严格类型 + 生产构建 (含 PWA) |
 | 手机 | `npx tsc --noEmit` | 类型 (改 shared 后先 `npm run sync-shared`) |
+| 仓库根 | `npm test` | 249 项 = 桌面 92 + shared 144 + 桥 13，末尾 `check:shared` |
+| 额外验收 | `reminder:integration`(18) / `monitor:recurring`(10) / `ai:acceptance`(62) | 不在 `npm test` 内，需单独跑 |
 
 ---
 

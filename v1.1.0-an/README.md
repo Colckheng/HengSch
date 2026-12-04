@@ -4,7 +4,7 @@ Android / iOS 待办应用：Expo + React Native，Swiss UI，HTTP 云同步。�
 
 ## 功能
 
-- 待办：一次性 / 循环、完成切换、详情 / 编辑 / 删除、列表内排序（`reorderTodos`）
+- 待办：一次性 / 循环；循环任务点「完成」即推进下一周期并保持待办（提前完成也跨一轮），一次性任务在待办 / 已完成间切换；详情 / 编辑 / 删除、列表内排序（`reorderTodos`）
 - 分组：建 / 改 / 删 / 颜色、分组筛选
 - 云同步：HTTP 桥（与 Web 端同构状态机），底部状态条 + 设置弹窗，详见 [../docs/sync.md](../docs/sync.md)
 - 本地存储：AsyncStorage（`IStorage` 适配）
@@ -114,7 +114,7 @@ src/
 ├── components/                 # TodoCard/List、Add/Edit/Detail、GroupManager、
 │                               # SyncSettings、SyncStatusFooter、ConfirmDialog、
 │                               # ColorPicker、ErrorBoundary、SwipeableTodoRow、
-│                               # ReminderSettingsModal
+│                               # ReminderSettingsModal、ReminderPresetPicker
 ├── context/
 │   ├── TodoContext.tsx          # 待办 + 墓碑 + reorderTodos
 │   ├── GroupContext.tsx         # 分组
@@ -125,6 +125,7 @@ src/
 ├── utils/
 │   ├── asyncStorageAdapter.ts   # IStorage 实现
 │   ├── reminderSettings.ts      # 本机提醒开关
+│   ├── reminderPresets.ts       # 提醒预设（5/30 分钟、1 小时、明天 9:00）
 │   ├── widgetSummary.ts         # 小组件摘要桥
 │   ├── device.ts                # deviceId
 │   └── syncConfig.ts            # 配置读写 / 测试连接

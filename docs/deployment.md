@@ -26,7 +26,7 @@
 
 ### 1. nginx 配置
 
-本地源文件：`C:\Users\hengxing\AppData\Local\Temp\opencode\hengsch-web.conf`；服务器路径 `/etc/nginx/sites-available/hengsch-web`。
+服务器路径：`/etc/nginx/sites-available/hengsch-web`。仓库内没有单独的 nginx 配置文件，以本节代码块为准；修改后先 `sudo nginx -t` 再 reload。
 
 ```nginx
 server {

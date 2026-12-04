@@ -38,11 +38,12 @@ HengSch Todo 不是一个「打开就写、关掉就忘」的清单工具。它�
 | 进程监测 AI 判定（可选开关，8s 超时自动降级原规则） | `src/main/ai-service.ts` 的 `requestMonitorVerdict`、`monitor-service.ts` 的 `requestVerdict` |
 | **到点纸片提醒**：全屏透明置顶 overlay，静止时 14px/s 缓慢游走 | `src/main/paper-window.ts`、`src/paper-lab/App.tsx` |
 | 纸片长按揉成纸团、拖进纸篓只关本次提醒；稍后 / 完成先写盘再消失 | `src/paper-lab/gesture.ts`、`PaperBin.tsx`、`src/main/reminder-command.ts` 的 `applyReminderCommand` |
-| 提醒跨日 / 重启补弹（队列持久化在 `openPaperReminders`） | `src/main/reminder-service.ts` 的 `scanReminders` |
+| 提醒跨日 / 重启补弹（队列持久化在 `openPaperReminders`）；循环任务点「完成」推进下一周期 | `src/main/reminder-service.ts` 的 `scanReminders`、`src/main/reminder-command.ts` |
 | **AI 待办管家**：DeepSeek 工具循环（SSE 流式，最多 6 轮），读操作直接答、写操作生成提案确认卡 | `src/main/ai-service.ts` 的 `runAiChat` / `runToolLoop`、`src/main/ai-tools.ts` 的 `stageProposal` / `applyProposal` |
 | AI 批量提案一次入队（≤10 条）按卡片顺序串行确认；连续删除合并为一张勾选清单 | `src/main/ai-tools.ts` 的 `stageProposalBatch`（`STAGE_BATCH_MAX=10`）、`src/main/ai-service.ts` 的 `commitProposalBatch` |
 | AI 两档详细程度（档 1 只按你说的 / 档 2 缺字段集中追问） | `src/main/ai-service.ts` 的 `promptLevel` / `buildSystemPrompt` |
-| 本地语音输入：whisper.cpp 本地转写（`ggml-small-q5_1`，下载带 sha256 校验） | `src/main/voice-service.ts` 的 `transcribe` / `startVoiceModelDownload`、`src/renderer/voice-recorder.ts` |
+| 本地语音输入：默认 whisper.cpp（`ggml-small-q5_1`），可选 SenseVoiceSmall 快速模式（sherpa-onnx，约 3 倍提速）；模型均按需下载并校验 sha256 | `src/main/voice-service.ts` 的 `transcribe` / `setVoiceEngine` / `startVoiceModelDownload`、`src/renderer/voice-recorder.ts` |
+| 纸片提醒锁屏门控与展示标记：锁屏/休眠只入队，解锁后补弹；`shownAt` 在渲染层实际展示后落盘 | `src/main/reminder-service.ts`、`src/main/reminder-queue.ts`、`src/main/paper-window.ts` |
 | **SFTP 云同步**：ed25519 密钥对、原子写 + 写后回读校验、离线指数退避 | `src/main/sync-service.ts` 的 `runCycle` / `runRemoteCycle` / `putAtomic` |
 | 私钥用 `safeStorage` 加密（Windows 走 DPAPI），旧明文键自动迁移后删除 | `src/main/sync-service.ts` 的 `writePrivateKey` / `readPrivateKey` |
 
@@ -231,7 +232,9 @@ npm start              # node src/server.js，默认监听 0.0.0.0:8642
 | `npm run dev` | 只起 Vite 渲染层 |
 | `npm run build` | `tsc && vite build`（渲染层 3 个 HTML 入口 index/ask/paper + 4 个主进程/预加载脚本） |
 | `npm run electron:build` | `whisper:fetch && build && electron-builder` → NSIS x64 安装包，产物 `release/` |
+| `npm run electron:build:sensevoice-local` | 本地验收包：额外 `sensevoice:fetch` 并把模型打进 `resources/sensevoice`（**仅本地，不用于发行**） |
 | `npm run whisper:fetch` / `whisper:fetch-model` | 拉取 whisper.cpp v1.9.2 预编译 exe（sha256 校验）/ 模型 |
+| `npm run sensevoice:fetch` | 拉取 SenseVoiceSmall ONNX 模型与 token（sha256 校验，写入 gitignore 的 `resources/sensevoice/`） |
 | `npm test` | `node scripts/test-paper-lab.cjs`：esbuild 打包 7 个测试文件后 `node --test`，92 项 |
 | `npm run lint` / `npm run format` | ESLint 零警告 / Prettier 格式化 |
 | `npm run paper:dev` / `paper:build` / `paper:desktop` / `paper:smoke` / `paper:record` | 纸片原型实验室（Vite / Electron / 冒烟 / 录屏） |
@@ -394,7 +397,7 @@ bash scripts/probe.sh http://<SERVER_IP>:8642 <SYNC_TOKEN>          # 9 项验�
 | [`v1.1.0-an/README.md`](v1.1.0-an/README.md) | 移动端环境、构建 APK、本机提醒 / 左滑手势 / 小组件、`sync-shared` 约定 |
 | [`services/sync-bridge/README.md`](services/sync-bridge/README.md) | 同步桥协议、systemd 部署、验收探针、三端配对 |
 | [`packages/README.md`](packages/README.md) | 三个共享包的导出 API 一览 |
-| [`docs/evidence/`](docs/evidence/) | 验收证据：AI 助手验收报告与手册核对、纸片提醒集成记录与截图、移动端增强构建记录 |
+| [`docs/evidence/`](docs/evidence/) | 验收证据：AI 助手验收报告与手册核对、纸片提醒集成记录与截图、移动端模拟器复验、真机验收清单（含跳过决定） |
 | [`docs/plans/`](docs/plans/) | 设计文档与任务书（AI 抽屉、纸片提醒重建、进程监测裁决、移动端增强等 16 篇） |
 
 ---

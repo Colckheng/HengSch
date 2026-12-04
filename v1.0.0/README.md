@@ -33,11 +33,25 @@ Electron 桌面待办应用：Swiss Precision 设计、小窗贴边、进程监�
 - 主进程 30s 轮询进程列表（tasklist / ps）
 - 可选「监测日志」：写 Windows 计划任务 `HengSchMonitor` 输出，保留 7 天；开启后支持离线期间错过退出的当天补问一次（已答复过的任务不再补问）
 - 设置界面 `MonitorSection` 提供进程名搜索、双开关、阈值、日志开关
+- 循环任务自动完成即续期：当天达标后保持 `pending` 并推进 `nextDueDate`，重启时不会被误判成「被撤销的自动完成」而重复触发（`isProgressStale` 的 `cycleAdvanced` 豁免）
 
 ### 系统托盘与退出
 - 常驻系统托盘（通知区域）图标：左键单击/双击显示主窗口，右键菜单「显示主窗口 / 退出」
 - 点击窗口关闭按钮（X）= 隐藏到托盘，后台继续监测与询问；真正退出用托盘右键「退出」，退出时自动取消排队中的询问与当前小窗，退出后零残留进程
 - 单实例锁：重复双击启动不再产生第二个实例（避免两个进程各自轮询弹窗），改为聚焦已有窗口
+
+### 到点纸片提醒（桌面专属）
+- 到点后弹出全屏透明 overlay 纸片，静止时 14px/s 缓慢游走；长按揉成纸团、拖进纸篓只关闭本次提醒
+- 「稍后 / 完成 / 丢纸篓」先写盘再消失；循环任务点「完成」走 `advanceRecurringTodo` 推进下一周期
+- 队列持久化在 `openPaperReminders`，支持跨日与重启补弹
+- 锁屏 / 休眠门控：`powerMonitor` 的 lock-screen / suspend 期间只入队、不弹新纸片，解锁或恢复后按容量补弹
+- `shownAt` 展示标记：渲染层实际应用纸片列表后才回执落盘，提醒面板区分「已展示 / 排队中」
+
+### AI 待办管家（桌面专属）
+- DeepSeek 工具循环（SSE 流式，最多 6 轮）：读操作直接答，写操作生成提案确认卡；批量提案一次入队（≤10 条）串行确认，连续删除合并为一张勾选清单
+- 两档详细程度（档 1 只按你说的 / 档 2 缺字段集中追问）
+- 监测 AI 判定：可选开关，8s 超时自动降级回原规则
+- 本地语音输入：默认 whisper.cpp（`ggml-small-q5_1`），可选 SenseVoiceSmall 快速模式（sherpa-onnx），单条中文录音约 3 倍提速；模型均不入库，按需下载
 
 ### 界面
 - Swiss Precision 风格：里程表数字、发丝线、直角纸感卡片，与 Web / 手机端视觉统一
@@ -104,20 +118,37 @@ npx tsc --noEmit          # 类型门禁
 v1.0.0/
 ├── src/
 │   ├── main/                         # 主进程
-│   │   ├── index.ts                  # 窗口、贴边/缩入状态机、IPC
+│   │   ├── index.ts                  # 窗口、贴边/缩入状态机、IPC、powerMonitor 门控
 │   │   ├── preload.ts                # 白名单 API 暴露
 │   │   ├── auto-start.ts             # 开机自启
+│   │   ├── tray.ts                   # 系统托盘
 │   │   ├── sync-service.ts           # SFTP 同步（ssh2、原子写、周期调度）
-│   │   └── monitor-service.ts        # 进程监测轮询与自动完成
-│   └── renderer/                     # 渲染进程
+│   │   ├── monitor-service.ts        # 进程监测轮询、自动完成、询问队列
+│   │   ├── reminder-service.ts       # 每秒到点扫描、纸片队列与补弹
+│   │   ├── reminder-queue.ts         # 纸片队列纯逻辑（门控/展示标记）
+│   │   ├── reminder-command.ts       # 纸片动作纯函数（先写盘后应答）
+│   │   ├── paper-window.ts           # 纸片 overlay 窗口与展示回执
+│   │   ├── ask-window.ts             # 进程结束询问小窗
+│   │   ├── ai-service.ts             # DeepSeek 网关、工具循环、提案队列
+│   │   ├── ai-tools.ts               # 提案校验与落盘纯函数
+│   │   └── voice-service.ts          # 本地语音（whisper / SenseVoice 双后端）
+│   ├── paper-lab/                    # 纸片交互原型（揉纸、纸篓、手势）
+│   ├── paper-reminder/               # 正式纸片渲染层（复用 paper-lab 组件）
+│   ├── ask/                          # 询问小窗渲染层
+│   ├── shared-ui/                    # 桌面端复用的 UI 原子件
+│   └── renderer/                     # 主窗口渲染进程
 │       ├── App.tsx / main.tsx
 │       ├── components/               # TodoCard/List、Add/Edit/Detail、
-│       │                             # GroupManager、SyncSettings、MonitorSection、
+│       │                             # GroupManager、SyncSettings、ReminderSettings、
+│       │                             # MonitorSection、AiDrawer、AISettings、
 │       │                             # ConfirmDialog、ColorPicker、GroupSelect、
 │       │                             # SwissSelect、Odometer、Icons、WindowControls
 │       ├── context/                  # TodoContext / GroupContext / WindowContext
 │       ├── types/                    # index.ts + electron.d.ts
+│       ├── voice-recorder.ts         # 麦克风采集与转写调用
 │       └── styles/index.css
+├── scripts/                          # 验收与工具脚本（见门禁一节）
+├── resources/                        # whisper / sensevoice / third-party 许可
 ├── package.json / tsconfig.json / vite.config.ts / electron-builder.json
 └── README.md
 ```
@@ -152,6 +183,8 @@ ssh2 连接 → `ext_openssh_expandPath` 展开 `~/` → 读远端 → `mergeSyn
 
 - 大量待办（数百条+）未做虚拟滚动，可能出现渲染性能瓶颈
 - 自启状态在部分平台的检测可能不准（系统 API 差异）
+- 纸片提醒的真机项尚未验证：真实锁屏/休眠、混合 DPI（100/125/150/200%）、多显示器拔插与负坐标、任务栏换位、纸张手感。锁屏门控与 `shownAt` 目前只有隔离集成证据，见 [真机验收清单](../docs/evidence/mobile-enhancements/2026-12-04-device-acceptance-checklist.md) 第 8 节
+- 监测的循环任务去重只覆盖模块重载模拟重启，真实开机自启与真实跨天切换未验证
 
 ## 安全
 
@@ -182,6 +215,10 @@ ssh2 连接 → `ext_openssh_expandPath` 展开 `~/` → 读远端 → `mergeSyn
 ### v1.1.0（当前工作区）
 - 修复 Windows 开机自启（`setLoginItemSettings` 正确指向安装版路径，启动时自动修复旧注册表残留）
 - 进程监测升级：一次性任务可绑定进程；「自动监测」与「进程结束询问」双开关（可都选，询问结果优先、可撤销自动完成）；离线错过退出当天补问一次
+- 到点纸片提醒：全屏透明 overlay、揉纸/纸篓手势、队列持久化与跨日/重启补弹；锁屏/休眠只入队，解锁后补弹；`shownAt` 展示标记
+- AI 待办管家：DeepSeek 工具循环、提案确认卡（批量串行 + 删除合并清单）、两档详细程度、监测 AI 判定（8s 超时降级）
+- 本地语音输入：默认 whisper.cpp，可选 SenseVoiceSmall 快速模式（约 3 倍提速）
+- 循环任务完成即续期（三端统一）；修复监测自动完成循环任务后重启重复触发
 
 ## 作者
 
