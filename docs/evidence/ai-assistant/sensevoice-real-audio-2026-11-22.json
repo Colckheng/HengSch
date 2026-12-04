@@ -1,0 +1,120 @@
+{
+  "rounds": 5,
+  "cpu": "AMD Ryzen 9 5900HX with Radeon Graphics        ",
+  "checks": [
+    "Empty profile defaults to Whisper",
+    "Settings selects ready SenseVoice and persists the choice",
+    "Attribution is visible; SenseVoice does not use the Whisper downloader",
+    "Settings switches back to ready Whisper and persists the choice",
+    "IPC rejects invalid engine selection",
+    "Both engines transcribe through the desktop IPC; test profile returned to Whisper"
+  ],
+  "samples": [
+    {
+      "id": "magichub-reminder",
+      "file": "magichub-reminder.wav",
+      "reference": "提醒他明天早上差五分九点聚会",
+      "source": "https://magichub.com/datasets/mandarin-chinese-scripted-speech-corpus-daily-use-sentence-command-and-query-sms/",
+      "audioUrl": "https://magichub.com/wp-content/uploads/2021/04/5_2399_20170630144009.wav",
+      "sha256": "dc26a39aa9b451bbd57cab21f923f881b64904be1ebb3b1d0e5243cdc108929f",
+      "runs": [
+        {
+          "engine": "whisper",
+          "round": 0,
+          "wallMs": 5994,
+          "text": "提醒他明天早上差5分9點聚會",
+          "edits": 4,
+          "characters": 14
+        },
+        {
+          "engine": "sensevoice",
+          "round": 0,
+          "wallMs": 3201,
+          "text": "提醒他，明天早上差5分9点聚会。",
+          "edits": 2,
+          "characters": 14
+        },
+        {
+          "engine": "sensevoice",
+          "round": 1,
+          "wallMs": 2083,
+          "text": "提醒他，明天早上差5分9点聚会。",
+          "edits": 2,
+          "characters": 14
+        },
+        {
+          "engine": "whisper",
+          "round": 1,
+          "wallMs": 5990,
+          "text": "提醒他明天早上差5分9點聚會",
+          "edits": 4,
+          "characters": 14
+        },
+        {
+          "engine": "whisper",
+          "round": 2,
+          "wallMs": 6287,
+          "text": "提醒他明天早上差5分9點聚會",
+          "edits": 4,
+          "characters": 14
+        },
+        {
+          "engine": "sensevoice",
+          "round": 2,
+          "wallMs": 2033,
+          "text": "提醒他，明天早上差5分9点聚会。",
+          "edits": 2,
+          "characters": 14
+        },
+        {
+          "engine": "sensevoice",
+          "round": 3,
+          "wallMs": 1939,
+          "text": "提醒他，明天早上差5分9点聚会。",
+          "edits": 2,
+          "characters": 14
+        },
+        {
+          "engine": "whisper",
+          "round": 3,
+          "wallMs": 6134,
+          "text": "提醒他明天早上差5分9點聚會",
+          "edits": 4,
+          "characters": 14
+        },
+        {
+          "engine": "whisper",
+          "round": 4,
+          "wallMs": 6164,
+          "text": "提醒他明天早上差5分9點聚會",
+          "edits": 4,
+          "characters": 14
+        },
+        {
+          "engine": "sensevoice",
+          "round": 4,
+          "wallMs": 1995,
+          "text": "提醒他，明天早上差5分9点聚会。",
+          "edits": 2,
+          "characters": 14
+        },
+        {
+          "engine": "sensevoice",
+          "round": 5,
+          "wallMs": 1905,
+          "text": "提醒他，明天早上差5分9点聚会。",
+          "edits": 2,
+          "characters": 14
+        },
+        {
+          "engine": "whisper",
+          "round": 5,
+          "wallMs": 6769,
+          "text": "提醒他明天早上差5分9點聚會",
+          "edits": 4,
+          "characters": 14
+        }
+      ]
+    }
+  ]
+}

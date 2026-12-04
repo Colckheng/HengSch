@@ -1,6 +1,7 @@
 {
   "checks": [
     "adaptive queue capacity",
+    "shown stamp is written only after renderer ready",
     "opening does not acknowledge reminder",
     "open reminders persisted before display",
     "dismiss saved before IPC resolves",
@@ -14,9 +15,12 @@
     "real detail button saves then closes overlay",
     "completion persisted",
     "all overlay windows released",
-    "no renderer errors"
+    "no renderer errors",
+    "locked session queues without creating overlay",
+    "unlock resumes queued reminder"
   ],
   "errors": [],
-  "store": "C:\\Users\\hengxing\\AppData\\Local\\Temp\\hengsch-reminder-integration-mX2YUj",
+  "store": "C:\\Users\\hengxing\\AppData\\Local\\Temp\\hengsch-reminder-integration-y3kNzV",
+  "screenshotsSkipped": false,
   "scope": "Production service, built renderer and preload; isolated data. Physical click-through and mixed DPI require manual checks."
 }

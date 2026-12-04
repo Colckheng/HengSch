@@ -1,0 +1,16 @@
+    RTC_WAKEUP #2: Alarm{99128a4 type 0 origWhen 1795273865890 whenElapsed 2279601 com.hengsch.todo}
+      operation=PendingIntent{8760d: PendingIntentRecord{2a069c2 com.hengsch.todo broadcastIntent}}
+    RTC_WAKEUP #5: Alarm{c9253d3 type 0 origWhen 1795274157044 whenElapsed 2570755 com.hengsch.todo}
+      operation=PendingIntent{80a2b10: PendingIntentRecord{3d36609 com.hengsch.todo broadcastIntent}}
+    RTC_WAKEUP #42: Alarm{e0f600e type 0 origWhen 1795360557044 whenElapsed 88970754 com.hengsch.todo}
+      operation=PendingIntent{4a45a2f: PendingIntentRecord{ccee83c com.hengsch.todo broadcastIntent}}
+    RTC_WAKEUP #44: Alarm{94359c5 type 0 origWhen 1795446957044 whenElapsed 175370755 com.hengsch.todo}
+      operation=PendingIntent{a656f1a: PendingIntentRecord{d266a4b com.hengsch.todo broadcastIntent}}
+    RTC_WAKEUP #45: Alarm{ec04c28 type 0 origWhen 1795533357044 whenElapsed 261770755 com.hengsch.todo}
+      operation=PendingIntent{e04cd41: PendingIntentRecord{fdb62e6 com.hengsch.todo broadcastIntent}}
+    RTC_WAKEUP #46: Alarm{c6f6027 type 0 origWhen 1795619757044 whenElapsed 348170755 com.hengsch.todo}
+      operation=PendingIntent{fe202d4: PendingIntentRecord{40ffc7d com.hengsch.todo broadcastIntent}}
+    RTC_WAKEUP #47: Alarm{f6ac772 type 0 origWhen 1795706157044 whenElapsed 434570755 com.hengsch.todo}
+      operation=PendingIntent{d67d7c3: PendingIntentRecord{cc67840 com.hengsch.todo broadcastIntent}}
+    RTC_WAKEUP #48: Alarm{aa4e379 type 0 origWhen 1795792557044 whenElapsed 520970755 com.hengsch.todo}
+      operation=PendingIntent{e19e8be: PendingIntentRecord{6e62d1f com.hengsch.todo broadcastIntent}}

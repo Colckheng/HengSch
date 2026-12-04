@@ -1,0 +1,57 @@
+﻿11-21 23:16:33.420  6686  6686 D b/267448330: provider: ComponentInfo{com.hengsch.todo/com.hengsch.todo.TodoWidgetProvider}, paddedSizes: [272.0x223.2381, 272.0x223.2381, 547.8095x124.95238, 547.8095x124.95238], getMinMaxSizes: Rect(272, 124 - 547, 223)
+11-21 23:16:33.447  6215  8274 I AppWidgetServiceImpl: Bound widget 2 to provider ProviderId{user:0, app:10193, cmp:ComponentInfo{com.hengsch.todo/com.hengsch.todo.TodoWidgetProvider}}
+11-21 23:16:33.460  6686  6686 I LauncherAppWidgetHostView: App widget created with id: 2
+11-21 23:16:33.469  6686  6686 I LauncherAppWidgetHostView: App widget with id: 2 loaded
+11-21 23:16:33.534  6686  6686 W AppWidgetHostView: Error inflating RemoteViews
+11-21 23:16:33.534  6686  6686 W AppWidgetHostView: android.view.InflateException: Binary XML file line #43 in com.hengsch.todo:layout/widget_todo: Binary XML file line #43 in com.hengsch.todo:layout/widget_todo: Error inflating class android.view.View
+11-21 23:16:33.534  6686  6686 W AppWidgetHostView: Caused by: android.view.InflateException: Binary XML file line #43 in com.hengsch.todo:layout/widget_todo: Error inflating class android.view.View
+11-21 23:16:33.534  6686  6686 W AppWidgetHostView: Caused by: android.view.InflateException: Binary XML file line #43 in com.hengsch.todo:layout/widget_todo: Class not allowed to be inflated android.view.View
+11-21 23:16:33.534  6686  6686 W AppWidgetHostView: 	at android.view.LayoutInflater.failNotAllowed(LayoutInflater.java:909)
+11-21 23:16:33.534  6686  6686 W AppWidgetHostView: 	at android.view.LayoutInflater.createView(LayoutInflater.java:852)
+11-21 23:16:33.534  6686  6686 W AppWidgetHostView: 	at android.view.LayoutInflater.createView(LayoutInflater.java:788)
+11-21 23:16:33.534  6686  6686 W AppWidgetHostView: 	at android.view.LayoutInflater.onCreateView(LayoutInflater.java:925)
+11-21 23:16:33.534  6686  6686 W AppWidgetHostView: 	at com.android.internal.policy.PhoneLayoutInflater.onCreateView(PhoneLayoutInflater.java:68)
+11-21 23:16:33.534  6686  6686 W AppWidgetHostView: 	at android.view.LayoutInflater.onCreateView(LayoutInflater.java:942)
+11-21 23:16:33.534  6686  6686 W AppWidgetHostView: 	at android.view.LayoutInflater.onCreateView(LayoutInflater.java:962)
+11-21 23:16:33.534  6686  6686 W AppWidgetHostView: 	at android.view.LayoutInflater.createViewFromTag(LayoutInflater.java:1016)
+11-21 23:16:33.534  6686  6686 W AppWidgetHostView: 	at android.view.LayoutInflater.createViewFromTag(LayoutInflater.java:973)
+11-21 23:16:33.534  6686  6686 W AppWidgetHostView: 	at android.view.LayoutInflater.rInflate(LayoutInflater.java:1135)
+11-21 23:16:33.534  6686  6686 W AppWidgetHostView: 	at android.view.LayoutInflater.rInflateChildren(LayoutInflater.java:1096)
+11-21 23:16:33.534  6686  6686 W AppWidgetHostView: 	at android.view.LayoutInflater.inflate(LayoutInflater.java:694)
+11-21 23:16:33.534  6686  6686 W AppWidgetHostView: 	at android.view.LayoutInflater.inflate(LayoutInflater.java:538)
+11-21 23:16:33.534  6686  6686 W AppWidgetHostView: 	at android.widget.RemoteViews.inflateView(RemoteViews.java:5651)
+11-21 23:16:33.534  6686  6686 W AppWidgetHostView: 	at android.widget.RemoteViews.-$$Nest$minflateView(Unknown Source:0)
+11-21 23:16:33.534  6686  6686 W AppWidgetHostView: 	at android.widget.RemoteViews$AsyncApplyTask.doInBackground(RemoteViews.java:5777)
+11-21 23:16:33.534  6686  6686 W AppWidgetHostView: 	at android.widget.RemoteViews$AsyncApplyTask.doInBackground(RemoteViews.java:5739)
+11-21 23:16:33.534  6686  6686 W AppWidgetHostView: 	at android.os.AsyncTask$3.call(AsyncTask.java:394)
+11-21 23:16:33.534  6686  6686 W AppWidgetHostView: 	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+11-21 23:16:33.534  6686  6686 W AppWidgetHostView: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+11-21 23:16:33.534  6686  6686 W AppWidgetHostView: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+11-21 23:16:33.534  6686  6686 W AppWidgetHostView: 	at java.lang.Thread.run(Thread.java:1012)
+11-21 23:16:34.528  6686  6686 D b/267448330: provider: ComponentInfo{com.hengsch.todo/com.hengsch.todo.TodoWidgetProvider}, paddedSizes: [272.0x223.2381, 272.0x223.2381, 547.8095x124.95238, 547.8095x124.95238], getMinMaxSizes: Rect(272, 124 - 547, 223)
+11-21 23:16:34.953  6686  6686 W AppWidgetHostView: Error inflating RemoteViews
+11-21 23:16:34.953  6686  6686 W AppWidgetHostView: android.view.InflateException: Binary XML file line #43 in com.hengsch.todo:layout/widget_todo: Binary XML file line #43 in com.hengsch.todo:layout/widget_todo: Error inflating class android.view.View
+11-21 23:16:34.953  6686  6686 W AppWidgetHostView: Caused by: android.view.InflateException: Binary XML file line #43 in com.hengsch.todo:layout/widget_todo: Error inflating class android.view.View
+11-21 23:16:34.953  6686  6686 W AppWidgetHostView: Caused by: android.view.InflateException: Binary XML file line #43 in com.hengsch.todo:layout/widget_todo: Class not allowed to be inflated android.view.View
+11-21 23:16:34.953  6686  6686 W AppWidgetHostView: 	at android.view.LayoutInflater.failNotAllowed(LayoutInflater.java:909)
+11-21 23:16:34.953  6686  6686 W AppWidgetHostView: 	at android.view.LayoutInflater.createView(LayoutInflater.java:852)
+11-21 23:16:34.953  6686  6686 W AppWidgetHostView: 	at android.view.LayoutInflater.createView(LayoutInflater.java:788)
+11-21 23:16:34.953  6686  6686 W AppWidgetHostView: 	at android.view.LayoutInflater.onCreateView(LayoutInflater.java:925)
+11-21 23:16:34.953  6686  6686 W AppWidgetHostView: 	at com.android.internal.policy.PhoneLayoutInflater.onCreateView(PhoneLayoutInflater.java:68)
+11-21 23:16:34.953  6686  6686 W AppWidgetHostView: 	at android.view.LayoutInflater.onCreateView(LayoutInflater.java:942)
+11-21 23:16:34.953  6686  6686 W AppWidgetHostView: 	at android.view.LayoutInflater.onCreateView(LayoutInflater.java:962)
+11-21 23:16:34.953  6686  6686 W AppWidgetHostView: 	at android.view.LayoutInflater.createViewFromTag(LayoutInflater.java:1016)
+11-21 23:16:34.953  6686  6686 W AppWidgetHostView: 	at android.view.LayoutInflater.createViewFromTag(LayoutInflater.java:973)
+11-21 23:16:34.953  6686  6686 W AppWidgetHostView: 	at android.view.LayoutInflater.rInflate(LayoutInflater.java:1135)
+11-21 23:16:34.953  6686  6686 W AppWidgetHostView: 	at android.view.LayoutInflater.rInflateChildren(LayoutInflater.java:1096)
+11-21 23:16:34.953  6686  6686 W AppWidgetHostView: 	at android.view.LayoutInflater.inflate(LayoutInflater.java:694)
+11-21 23:16:34.953  6686  6686 W AppWidgetHostView: 	at android.view.LayoutInflater.inflate(LayoutInflater.java:538)
+11-21 23:16:34.953  6686  6686 W AppWidgetHostView: 	at android.widget.RemoteViews.inflateView(RemoteViews.java:5651)
+11-21 23:16:34.953  6686  6686 W AppWidgetHostView: 	at android.widget.RemoteViews.-$$Nest$minflateView(Unknown Source:0)
+11-21 23:16:34.953  6686  6686 W AppWidgetHostView: 	at android.widget.RemoteViews$AsyncApplyTask.doInBackground(RemoteViews.java:5777)
+11-21 23:16:34.953  6686  6686 W AppWidgetHostView: 	at android.widget.RemoteViews$AsyncApplyTask.doInBackground(RemoteViews.java:5739)
+11-21 23:16:34.953  6686  6686 W AppWidgetHostView: 	at android.os.AsyncTask$3.call(AsyncTask.java:394)
+11-21 23:16:34.953  6686  6686 W AppWidgetHostView: 	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+11-21 23:16:34.953  6686  6686 W AppWidgetHostView: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+11-21 23:16:34.953  6686  6686 W AppWidgetHostView: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+11-21 23:16:34.953  6686  6686 W AppWidgetHostView: 	at java.lang.Thread.run(Thread.java:1012)

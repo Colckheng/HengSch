@@ -1,0 +1,2 @@
+    RTC_WAKEUP #1: Alarm{61d7bf4 type 0 origWhen 1795273865890 whenElapsed 2281466 com.hengsch.todo}
+      operation=PendingIntent{90a4f1d: PendingIntentRecord{aecb592 com.hengsch.todo broadcastIntent}}

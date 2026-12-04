@@ -1,0 +1,10 @@
+[
+  {
+    "id": "magichub-reminder",
+    "file": "magichub-reminder.wav",
+    "reference": "提醒他明天早上差五分九点聚会",
+    "source": "https://magichub.com/datasets/mandarin-chinese-scripted-speech-corpus-daily-use-sentence-command-and-query-sms/",
+    "audioUrl": "https://magichub.com/wp-content/uploads/2021/04/5_2399_20170630144009.wav",
+    "sha256": "dc26a39aa9b451bbd57cab21f923f881b64904be1ebb3b1d0e5243cdc108929f"
+  }
+]

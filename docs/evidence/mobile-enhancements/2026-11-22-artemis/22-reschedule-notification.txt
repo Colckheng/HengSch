@@ -1,0 +1,2 @@
+                android.text=String (Retest Peer Time 9435)
+                android.bigText=String (Retest Peer Time 9435)

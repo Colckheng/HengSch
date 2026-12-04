@@ -1,0 +1,44 @@
+{
+  "at": "2026-12-04T05:02:51.497Z",
+  "passed": 10,
+  "total": 10,
+  "checks": [
+    "recurring auto-complete keeps pending",
+    "recurring auto-complete advances next cycle",
+    "recurring progress notified",
+    "once auto-complete becomes completed",
+    "one completion event per task",
+    "restart keeps recurring progress",
+    "restart does not revert recurring to completed",
+    "restart does not re-emit completion",
+    "restart does not advance cycle twice",
+    "reverted one-off resets progress"
+  ],
+  "events": [
+    {
+      "channel": "monitor:completed",
+      "todoId": "recurring"
+    },
+    {
+      "channel": "monitor:completed",
+      "todoId": "once"
+    },
+    {
+      "channel": "monitor:progress",
+      "todoId": null
+    },
+    {
+      "channel": "monitor:progress",
+      "todoId": null
+    },
+    {
+      "channel": "monitor:progress",
+      "todoId": null
+    },
+    {
+      "channel": "monitor:progress",
+      "todoId": null
+    }
+  ],
+  "scope": "Isolated userData; real monitor-service + shared-logic toggleTodoStatus; explorer.exe threshold 1min; module reload simulates restart."
+}
