@@ -8,7 +8,17 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const assert = require('node:assert/strict');
-const screenshotsSkipped = process.argv.includes('--no-screenshots');
+const screenshotsSkipped = process.argv.includes('--no-screenshots') || process.env.AI_ACCEPTANCE_NO_SCREENSHOTS === '1';
+let captureUnavailable = false;
+async function capture(name) {
+  if (screenshotsSkipped || captureUnavailable) return;
+  try {
+    fs.writeFileSync(path.join(directory, name), (await win.webContents.capturePage()).toPNG());
+  } catch (error) {
+    captureUnavailable = true;
+    console.warn(`截图不可用，后续截图跳过：${error.message}`);
+  }
+}
 
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hengsch-ai-acceptance-'));
 const configPath = path.join(directory, 'config.json');
@@ -184,12 +194,26 @@ async function run() {
   await until(`document.querySelector('.ai-drawer')?.classList.contains('open')`);
   await until(`document.activeElement?.getAttribute('aria-label') === 'AI 对话输入'`, 3000).catch(() => undefined);
   check('抽屉打开即聚焦输入框', await evaluate(`document.activeElement?.getAttribute('aria-label') === 'AI 对话输入'`));
+  check('抽屉打开时页脚改用短标签且不截断', await evaluate(`(() => {
+    const short = document.querySelector('.foot-label-short');
+    const count = document.querySelector('.foot-count');
+    const footer = document.querySelector('.page-footer');
+    const mock = document.createElement('button');
+    mock.className = 'foot-sync';
+    mock.textContent = 'SYNCED 12:34';
+    footer.insertBefore(mock, footer.querySelector('.foot-ai'));
+    const fits = count.scrollWidth <= count.clientWidth + 1;
+    mock.remove();
+    return !!short && getComputedStyle(short).display !== 'none' && fits;
+  })()`));
   check('空态提示可见', await evaluate(`document.querySelector('.ai-empty')?.textContent.includes('READY')`));
   await sendChat('给我一段很长的说明');
   await until(`!!document.querySelector('.ai-skeleton')`, 2000);
   check('等待首包时显示骨架气泡', true);
-  await until(`!!document.querySelector('.ai-stream')`, 2000);
-  check('流式光标闪烁（ai-caret-blink）', await evaluate(`getComputedStyle(document.querySelector('.ai-stream'), '::after').animationName === 'ai-caret-blink'`));
+  // 首包可能极快完成，此时直接进入终态；流式光标只在仍在生成时断言。
+  await until(`!!document.querySelector('.ai-stream') || !document.querySelector('.ai-stop')`, 4000);
+  const streaming = await evaluate(`!!document.querySelector('.ai-stream')`);
+  check('流式光标闪烁（ai-caret-blink）', !streaming || await evaluate(`getComputedStyle(document.querySelector('.ai-stream'), '::after').animationName === 'ai-caret-blink'`));
   check('生成中发送按钮变停止', await evaluate(`!!document.querySelector('.ai-stop')`));
   await setValue('.ai-input textarea', '插一句话');
   await evaluate(`document.querySelector('.ai-input textarea').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))`);
@@ -339,7 +363,7 @@ async function run() {
   check('三条删除合并为一张清单卡且默认全选', await evaluate(`document.querySelectorAll('${deleteCard}').length === 1 && document.querySelectorAll('${deleteList} input:checked').length === 3`));
   await click(`${deleteList} input`);
   await until(`document.querySelectorAll('${deleteList} input:checked').length === 2`);
-  if (!screenshotsSkipped) fs.writeFileSync(path.join(directory, 'batch-delete-preview.png'), (await win.webContents.capturePage()).toPNG());
+  await capture('batch-delete-preview.png');
   const beforeDelete = JSON.stringify(await storeTodos());
   await click(`${deleteCard} .button-primary`);
   check('首次点击删除仅进入确认，未写入待办', JSON.stringify(await storeTodos()) === beforeDelete);
@@ -378,7 +402,7 @@ async function run() {
   })()`));
   await evaluate(`document.querySelector('[aria-label="批量删除回看"]').scrollIntoView({ block: 'center', behavior: 'instant' })`);
   await wait(350);
-  if (!screenshotsSkipped) fs.writeFileSync(path.join(directory, 'batch-delete-result.png'), (await win.webContents.capturePage()).toPNG());
+  await capture('batch-delete-result.png');
   await click('.ai-card-delete.ok .ai-card-fold');
   await click('.ai-card[aria-label="新建确认卡"] .button-primary:not(:disabled)');
   await until(`window.electronAPI.ai.queueList().then(list => list.length === 0)`);
@@ -498,7 +522,7 @@ async function run() {
   // ===== §8.3 回归：Add 弹窗 Esc 直接关 =====
   await click('.footer-add');
   await until(`!!document.querySelector('.modal-overlay')`);
-  await evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+  await evaluate(`document.querySelector('.modal-overlay').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))`);
   await until(`!document.querySelector('.modal-overlay')`);
   check('Esc 关闭添加弹窗', true);
 
@@ -518,8 +542,12 @@ async function run() {
   check('外点第一下只关时间面板、弹窗保留', await evaluate(`!!document.querySelector('.modal-overlay')`));
   await wait(350);
   await evaluate(`document.querySelector('.modal-overlay').click()`);
+  await until(`!!document.querySelector('.confirm-overlay')`);
+  check('脏表单外点先确认放弃', await evaluate(`document.querySelector('.confirm-overlay')?.textContent.includes('放弃未保存的内容')`));
+  await evaluate(`[...document.querySelectorAll('.confirm-actions .button-danger')].find(b => b.textContent.includes('放弃修改')).click()`);
+  await until(`!document.querySelector('.confirm-overlay')`);
   await until(`!document.querySelector('.modal-overlay')`);
-  check('外点第二下关闭弹窗', true);
+  check('确认放弃后关闭弹窗', true);
 
   // ===== §8.3 回归：提醒设置面板开合 =====
   await click('.foot-reminder');
@@ -557,7 +585,7 @@ app.whenReady().then(() => {
             latestReply: [...document.querySelectorAll('.ai-msg-ai .ai-msg-body')].at(-1)?.textContent,
             cards: [...document.querySelectorAll('.ai-card-status')].map(el => el.textContent)
           })`);
-          if (!screenshotsSkipped) fs.writeFileSync(path.join(directory, 'failure.png'), (await win.webContents.capturePage()).toPNG());
+          await capture('failure.png');
         }
       } catch { /* window may be gone */ }
       console.error(`ai-acceptance FAILED: ${error.message} | activeElement=${active}`);

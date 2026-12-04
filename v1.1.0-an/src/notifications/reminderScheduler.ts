@@ -77,6 +77,7 @@ export async function rescheduleAll(todos: Todo[]): Promise<RescheduleResult> {
 
 export async function cancelAll(): Promise<void> {
   await Notifications.cancelAllScheduledNotificationsAsync();
+  await Notifications.dismissAllNotificationsAsync();
 }
 
 /** 5 秒后一条测试通知，供设置页与真机验收使用 */

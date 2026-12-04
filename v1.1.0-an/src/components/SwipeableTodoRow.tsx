@@ -5,6 +5,7 @@ import { TodoCard } from './TodoCard';
 
 const ACTION_WIDTH = 74;
 const OPEN_X = -ACTION_WIDTH * 3;
+const SWIPE_CAPTURE_SLOP = 6;
 const HOUR = 60 * 60 * 1000;
 
 interface SwipeableTodoRowProps {
@@ -47,8 +48,8 @@ export function SwipeableTodoRow({
   const panResponder = useMemo(
     () => PanResponder.create({
       // 只接管明显的横向手势，纵向滚动交给 FlatList
-      onMoveShouldSetPanResponder: (_, g) =>
-        Math.abs(g.dx) > 16 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+      onMoveShouldSetPanResponderCapture: (_, g) =>
+        Math.abs(g.dx) >= SWIPE_CAPTURE_SLOP && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
       onPanResponderMove: (_, g) => {
         const base = openRef.current ? OPEN_X : 0;
         const next = Math.min(0, Math.max(OPEN_X, base + g.dx));

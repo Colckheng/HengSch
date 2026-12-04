@@ -112,11 +112,6 @@ export function ReminderSettingsModal({ isOpen, onClose }: ReminderSettingsModal
               <Text style={[styles.testText, styles.testTextFail]}>{error}</Text>
             </View>
           ) : null}
-
-          <Text style={styles.footnote}>
-            仅本机生效，不写云同步。单次按提醒时间，循环按下一周期提前量排未来 7 天；应用被杀时由系统投递。
-            精确时间由系统闹钟权限决定，未授权时为近似时间。
-          </Text>
         </ScrollView>
       </View>
     </Modal>
@@ -188,6 +183,5 @@ const styles = StyleSheet.create({
   testBoxFail: { borderColor: '#E1352B', backgroundColor: '#FFF5F4' },
   testText: { fontFamily: 'monospace', fontSize: 12 },
   testTextOk: { color: '#111111' },
-  testTextFail: { color: '#E1352B' },
-  footnote: { fontSize: 11, color: '#8A8A85', lineHeight: 17, marginTop: 26, marginBottom: 40 }
+  testTextFail: { color: '#E1352B' }
 });

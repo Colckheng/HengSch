@@ -26,8 +26,11 @@ app.whenReady().then(async()=>{
   store.set({todos:[todo('1'),todo('2'),todo('3'),todo('4')],groups:[],reminderSettings:{catchupAllMissed:true}});
   service.initReminderService(store,()=>{});await until(()=>!!overlay());await until(async()=>await overlay().webContents.executeJavaScript('document.querySelectorAll(".paper-object").length')>0);
   const firstCount=await overlay().webContents.executeJavaScript('document.querySelectorAll(".paper-object").length');check('adaptive queue capacity',firstCount>=1&&firstCount<=3);
+  await until(async()=>{const q=store.get('openPaperReminders');return q.filter(p=>typeof p.shownAt==='number').length>0;});
+  check('shown stamp is written only after renderer ready',store.get('openPaperReminders').filter(p=>typeof p.shownAt==='number').length===firstCount);
   check('opening does not acknowledge reminder',!store.get('todos')[0].remindedAt);
-  check('open reminders persisted before display',store.get('openPaperReminders').length===4);
+  const queuedBeforeShown=store.get('openPaperReminders');
+  check('open reminders persisted before display',queuedBeforeShown.length===4&&queuedBeforeShown.filter(p=>p.shownAt===undefined).length===4-firstCount);
   await wait(200);fs.mkdirSync(evidence,{recursive:true});if(!screenshotsSkipped)fs.writeFileSync(path.join(evidence,'11-production-overlay.png'),(await overlay().webContents.capturePage()).toPNG());
   const at=store.get('todos')[0].remindAt;await command('1','dismiss');
   check('dismiss saved before IPC resolves',new Store({cwd:directory,name:'integration'}).get('todos')[0].remindedAt>=at);
@@ -49,6 +52,17 @@ app.whenReady().then(async()=>{
   check('real detail button saves then closes overlay',true);
   check('completion persisted',new Store({cwd:directory,name:'integration'}).get('todos')[0].status==='completed');
   service.stopReminderService();check('all overlay windows released',!overlay());check('no renderer errors',errors.length===0);
+  // 锁屏门控：锁屏时到期项只入队，解锁后才创建纸片。
+  service.stopReminderService();
+  store.set({todos:[todo('6',Date.now()-1000)],openPaperReminders:[],reminderSettings:{catchupAllMissed:true}});
+  service.setReminderGate('locked');
+  service.initReminderService(store,()=>{});
+  await wait(300);
+  check('locked session queues without creating overlay',!overlay()&&store.get('openPaperReminders').length===1);
+  service.setReminderGate('running');
+  await count(1);
+  check('unlock resumes queued reminder',!!overlay()&&store.get('openPaperReminders')[0].shownAt>0);
+  service.stopReminderService();
   fs.writeFileSync(path.join(evidence,'production-integration.json'),JSON.stringify({checks,errors,store:directory,screenshotsSkipped,scope:'Production service, built renderer and preload; isolated data. Physical click-through and mixed DPI require manual checks.'},null,2));
   console.log(JSON.stringify({passed:checks.length,directory,screenshotsSkipped}));fs.unlinkSync(bundle);app.exit(0);
  }catch(error){console.error(error);service.stopReminderService();fs.unlinkSync(bundle);app.exit(1);}
