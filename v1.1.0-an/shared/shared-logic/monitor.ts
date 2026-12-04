@@ -99,6 +99,11 @@ export interface AskGateInput {
   status: 'pending' | 'completed';
   /** 当日 progress.notified——是否走过自动完成链路（用于区分自动完成与手动完成） */
   autoNotified: boolean;
+  /**
+   * 自动完成后是否已经进入下一周期（循环任务完成即续期）。
+   * 为 true 时“待办 + notified”是正常新周期，而不是被撤销的僵死态。
+   */
+  cycleAdvanced?: boolean;
 }
 
 /** 弹窗门槛：待办要问；自动完成的要问（允许撤销）；手动完成的不问 */
@@ -134,10 +139,13 @@ export function shouldReaskOffline(input: {
  * 僵死态：任务待办但当日已 notified——答「还没做」撤销自动完成、
  * 或用户手动撤销完成都会产生此态；此时记账与达标判定都短路，监测停摆。
  * 调用方应重置当日进度（createDayProgress(now)），让监测周期从现在重新开始。
+ * 循环任务完成即续期也会呈现“待办 + notified”，那是正常新周期，不能重置。
  */
 export function isProgressStale(
   progress: MonitorProgress | undefined,
-  status: 'pending' | 'completed' | null
+  status: 'pending' | 'completed' | null,
+  cycleAdvanced: boolean = false
 ): boolean {
+  if (cycleAdvanced) return false;
   return status === 'pending' && (progress?.notified ?? false);
 }

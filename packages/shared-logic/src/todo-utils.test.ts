@@ -188,7 +188,7 @@ describe('calculateNextDueDate · DST（America/New_York）', () => {
   });
 });
 
-describe('toggleTodoStatus · 锚定 nextDueDate', () => {
+describe('toggleTodoStatus · 完成即续期并锚定 nextDueDate', () => {
   const recurring = (over: Partial<RecurringTodo> & { id: string }): RecurringTodo => ({
     title: 'task',
     type: 'recurring',
@@ -199,29 +199,38 @@ describe('toggleTodoStatus · 锚定 nextDueDate', () => {
     ...over
   });
 
-  it('用存储的 nextDueDate 作锚：过去 09:00 的循环重开后仍是 09:00', () => {
+  it('用存储的 nextDueDate 作锚：过去 09:00 的循环完成后仍是 09:00', () => {
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
     yesterday.setHours(9, 0, 0, 0);
-    const todo = recurring({ id: 'a', nextDueDate: yesterday.getTime() }) as Todo;
-    const reopened = toggleTodoStatus(todo) as RecurringTodo;
-    expect(reopened.status).toBe('pending');
-    const d = new Date(reopened.nextDueDate!);
+    const todo = recurring({ id: 'a', status: 'pending', nextDueDate: yesterday.getTime() }) as Todo;
+    const advanced = toggleTodoStatus(todo) as RecurringTodo;
+    expect(advanced.status).toBe('pending');
+    const d = new Date(advanced.nextDueDate!);
     expect(d.getHours()).toBe(9);
     expect(d.getMinutes()).toBe(0);
-    expect(reopened.nextDueDate).toBeGreaterThan(Date.now());
+    expect(advanced.nextDueDate).toBeGreaterThan(Date.now());
   });
 
-  it('nextDueDate 未到（提前完成后取消完成）→ 不跳轮', () => {
+  it('已完成项恢复 → 维持本周期，不跳轮', () => {
     const soon = Date.now() + 2 * HOUR;
     const todo = recurring({ id: 'b', nextDueDate: soon }) as Todo;
-    const reopened = toggleTodoStatus(todo) as RecurringTodo;
-    expect(reopened.nextDueDate).toBe(soon);
+    const restored = toggleTodoStatus(todo) as RecurringTodo;
+    expect(restored.nextDueDate).toBe(soon);
   });
 
   it('缺 nextDueDate → 以当前时间为锚推进一轮', () => {
-    const todo = recurring({ id: 'c' }) as Todo;
-    const reopened = toggleTodoStatus(todo) as RecurringTodo;
-    expect(reopened.nextDueDate).toBeGreaterThan(Date.now() + 23 * HOUR);
+    const todo = recurring({ id: 'c', status: 'pending' }) as Todo;
+    const advanced = toggleTodoStatus(todo) as RecurringTodo;
+    expect(advanced.nextDueDate).toBeGreaterThan(Date.now() + 23 * HOUR);
+  });
+
+  it('提前完成（nextDueDate 未到）→ 仍跨过一轮，不立刻重弹同一提醒', () => {
+    const soon = Date.now() + 2 * HOUR;
+    const todo = recurring({ id: 'd', status: 'pending', nextDueDate: soon, remindLeadMs: 600_000, remindAt: soon - 600_000 }) as Todo;
+    const advanced = toggleTodoStatus(todo) as RecurringTodo;
+    expect(advanced.status).toBe('pending');
+    expect(advanced.nextDueDate).toBe(soon + 24 * HOUR);
+    expect(advanced.remindAt).toBe(soon + 24 * HOUR - 600_000);
   });
 });

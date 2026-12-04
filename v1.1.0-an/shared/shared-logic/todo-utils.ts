@@ -59,32 +59,39 @@ export function calculateNextDueDate(
 }
 
 /**
- * 切换待办事项状态，如果是循环任务且从完成变为待办，计算下次到期时间
+ * 推进循环待办到下一周期（完成即续期）：
+ * 以已保存的 nextDueDate 为锚点保时刻推进，并重算该周期的提醒；
+ * 未配置提醒的循环任务不生成新 remindAt。
  */
-export function toggleTodoStatus(todo: Todo): Todo {
-  const newStatus = todo.status === 'completed' ? 'pending' : 'completed';
-  const completedAt = newStatus === 'completed' ? Date.now() : undefined;
-
-  if (todo.type === 'recurring' && newStatus === 'pending') {
-    const recurringTodo = todo as RecurringTodo;
-    const nextDueDate = calculateNextDueDate(
-      recurringTodo.cycleType,
-      recurringTodo.customCycleDays,
-      recurringTodo.nextDueDate ?? Date.now()
-    );
-    // 推进下一周期时同步重算提醒（配置过提醒的才生成新 remindAt）
-    return {
-      ...advanceRecurringRemind(recurringTodo, nextDueDate),
-      status: 'pending',
-      completedAt: undefined
-    };
-  }
-
+export function advanceRecurringTodo(todo: RecurringTodo, now: number = Date.now()): Todo {
+  // 完成即进入下一周期：先跨过当前锚点一轮（提前完成也跳一轮，避免同一提醒立刻重弹），
+  // 若下一轮已过期再继续收敛到严格晚于 now 的最近一轮。
+  const anchor = todo.nextDueDate ?? now;
+  const first = stepCycle(todo.cycleType, todo.customCycleDays, anchor);
+  const nextDueDate = typeof first === 'number'
+    ? calculateNextDueDate(todo.cycleType, todo.customCycleDays, first, now)
+    : undefined;
   return {
-    ...todo,
-    status: newStatus,
-    completedAt
+    ...advanceRecurringRemind(todo, nextDueDate),
+    status: 'pending',
+    completedAt: undefined
   };
+}
+
+/**
+ * 切换待办事项状态：
+ * - 循环任务点“完成” → 直接推进到下一周期，保持 pending（完成即续期）
+ * - 循环任务点“恢复” → 只恢复为 pending，不重复推进周期
+ * - 一次性任务 → 在 pending / completed 之间切换
+ */
+export function toggleTodoStatus(todo: Todo, now: number = Date.now()): Todo {
+  if (todo.type === 'recurring') {
+    return todo.status === 'completed'
+      ? { ...todo, status: 'pending', completedAt: undefined }
+      : advanceRecurringTodo(todo as RecurringTodo, now);
+  }
+  const newStatus = todo.status === 'completed' ? 'pending' : 'completed';
+  return { ...todo, status: newStatus, completedAt: newStatus === 'completed' ? now : undefined };
 }
 
 /**

@@ -119,23 +119,28 @@ describe('advanceRecurringRemind', () => {
   });
 });
 
-describe('toggleTodoStatus · 循环提醒联动', () => {
-  it('完成再打开 → remindAt 推到下一周期', () => {
+describe('toggleTodoStatus · 循环完成即续期', () => {
+  it('完成 → 直接推进下一周期并重算 remindAt，保持待办', () => {
     const once = base({ id: 'a', remindLeadMs: 600_000, remindAt: NOW - 1, remindedAt: NOW });
     const completed = toggleTodoStatus(once as Todo);
-    expect(completed.status).toBe('completed');
-    const reopened = toggleTodoStatus(completed);
-    const r = reopened as RecurringTodo;
+    const r = completed as RecurringTodo;
     expect(r.status).toBe('pending');
     expect(r.nextDueDate).toBeGreaterThan(NOW);
     expect(r.remindAt).toBe((r.nextDueDate ?? 0) - 600_000);
     expect(r.remindedAt).toBeUndefined();
   });
 
-  it('未配置提醒的循环待办打开后仍无 remindAt', () => {
-    const completed = toggleTodoStatus(base({ id: 'b' }) as Todo);
-    const reopened = toggleTodoStatus(completed) as RecurringTodo;
-    expect(reopened.remindAt).toBeUndefined();
+  it('已完成状态恢复 → 只回到待办，不再跳周期', () => {
+    const anchor = NOW + 2 * HOUR;
+    const restored = toggleTodoStatus(base({ id: 'b', status: 'completed', nextDueDate: anchor }) as Todo) as RecurringTodo;
+    expect(restored.status).toBe('pending');
+    expect(restored.nextDueDate).toBe(anchor);
+  });
+
+  it('未配置提醒的循环待办完成后续期仍无 remindAt', () => {
+    const next = toggleTodoStatus(base({ id: 'c' }) as Todo) as RecurringTodo;
+    expect(next.status).toBe('pending');
+    expect(next.remindAt).toBeUndefined();
   });
 });
 

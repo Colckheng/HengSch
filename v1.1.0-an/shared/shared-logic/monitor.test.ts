@@ -268,4 +268,12 @@ describe('isProgressStale（撤销/手动取消完成后的僵死态检测）', 
   it('任务不存在（null）→ 正常态', () => {
     expect(isProgressStale(p(600_000, 1000, true), null)).toBe(false);
   });
+
+  it('循环任务完成即续期（cycleAdvanced）→ 不重置，避免当天重复触发', () => {
+    expect(isProgressStale(p(600_000, 1000, true), 'pending', true)).toBe(false);
+  });
+
+  it('非循环的待办 + 已通知 → 仍按僵死态重置', () => {
+    expect(isProgressStale(p(600_000, 1000, true), 'pending', false)).toBe(true);
+  });
 });

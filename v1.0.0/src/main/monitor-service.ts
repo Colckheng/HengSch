@@ -153,15 +153,18 @@ async function drainAskQueue(): Promise<void> {
 }
 
 /** 任务当前状态：pending / completed（自动完成与否由 notified 区分） */
-function findTodoStatus(todoId: string): 'pending' | 'completed' | null {
+function findTodo(todoId: string): { status: 'pending' | 'completed'; type?: string } | null {
   try {
-    const todos = (store.get('todos') ?? []) as Array<{ id: string; status: string; deleted?: boolean }>;
+    const todos = (store.get('todos') ?? []) as Array<{ id: string; status: string; type?: string; deleted?: boolean }>;
     const todo = todos.find((t) => t && t.id === todoId && !t.deleted);
     if (!todo) return null;
-    return todo.status === 'completed' ? 'completed' : 'pending';
+    return { status: todo.status === 'completed' ? 'completed' : 'pending', type: todo.type };
   } catch {
     return null;
   }
+}
+function findTodoStatus(todoId: string): 'pending' | 'completed' | null {
+  return findTodo(todoId)?.status ?? null;
 }
 
 /** E 监测判定：开关关/无 key/异常一律 null → 调用方按原规则执行 */
@@ -550,13 +553,16 @@ async function bootstrap(entries: MonitorEntry[]): Promise<void> {
     for (const entry of entries) {
       const key = progressKey(entry.todoId, now);
       const exe = exeLower(entry.exeName);
-      const status = findTodoStatus(entry.todoId);
+      const todo = findTodo(entry.todoId);
+      const status = todo?.status ?? null;
       // Windows 进程名不带扩展名，查询键去掉 .exe
       const startMs = starts.get(exe.replace(/\.exe$/, ''));
       const currentlyRunning = Boolean(startMs);
 
       let prog = progressStore[key] ?? createDayProgress(dayStart);
-      if (isProgressStale(prog, status)) {
+      // 循环任务自动完成即续期，回到待办属于正常新周期，不能当成“被撤销的自动完成”重置
+      const cycleAdvanced = todo?.type === 'recurring' && status === 'pending';
+      if (isProgressStale(prog, status, cycleAdvanced)) {
         // 僵死态（待办 + 当日已 notified）：答「还没做」撤销或手动取消完成产生，监测已停摆。
         // 重置当日进度、从现在开始记账；跳过 journal 喂入与回溯，避免一启动又立刻达标
         prog = createDayProgress(now);
@@ -637,6 +643,11 @@ async function tick(): Promise<void> {
   } finally {
     cycleBusy = false;
   }
+}
+
+/** 仅验收脚本使用：手动触发一次 tick（生产由 30s 定时器调用） */
+export async function runMonitorTickForTest(): Promise<void> {
+  await tick();
 }
 
 export function initMonitorService(
