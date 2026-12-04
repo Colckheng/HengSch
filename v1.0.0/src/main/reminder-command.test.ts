@@ -15,8 +15,10 @@ it('rejects stale, deleted, completed and invalid snooze commands', () => {
   for (const t of [{ ...todo, remindAt: 101 }, { ...todo, deleted: true }, { ...todo, status: 'completed' as const }]) assert.throws(() => applyReminderCommand([t], { todoId: 'one', remindAt: 100, action: 'dismiss' }, 200, 'local'));
   for (const snoozeAt of [undefined, NaN, Infinity, 199, 200]) assert.throws(() => applyReminderCommand([todo], { todoId: 'one', remindAt: 100, action: 'snooze', snoozeAt }, 200, 'local'));
 });
-it('completes recurring task without advancing its cycle and advances revision monotonically', () => {
+it('completes recurring task by advancing to the next cycle and advances revision monotonically', () => {
   const [next] = applyReminderCommand([{ ...todo, type: 'recurring', cycleType: 'daily', nextDueDate: 1000, updatedAt: 500 }], { todoId: 'one', remindAt: 100, action: 'complete' }, 200, 'local');
-  assert.equal(next.status, 'completed'); assert.equal(next.completedAt, 200); assert.equal(next.updatedAt, 501);
-  assert.equal(next.type === 'recurring' && 'nextDueDate' in next ? next.nextDueDate : undefined, 1000);
+  assert.equal(next.status, 'pending'); assert.equal(next.completedAt, undefined); assert.equal(next.updatedAt, 501);
+  assert.equal(next.type === 'recurring' && 'nextDueDate' in next ? next.nextDueDate : undefined, 1000 + 24 * 60 * 60 * 1000);
+  assert.equal(next.remindAt, 100);
+  assert.equal(next.remindedAt, undefined);
 });

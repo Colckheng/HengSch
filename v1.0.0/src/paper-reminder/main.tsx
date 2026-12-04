@@ -20,9 +20,15 @@ export function ReminderOverlay(): JSX.Element {
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
   useEffect(() => {
     let alive = true;
-    const apply = (next: ReminderPaper[]): void => { if (alive) setPapers(next); };
-    const off = window.reminderPaper.onPapers(apply);
-    void window.reminderPaper.ready().then(apply);
+    const readyRef = { current: false };
+    const apply = (next: ReminderPaper[], stamp: boolean): void => {
+      if (!alive) return;
+      setPapers(next);
+      if (stamp) window.reminderPaper.shown(next.map(p => ({ todoId: p.todoId, remindAt: p.remindAt })));
+    };
+    const off = window.reminderPaper.onPapers(next => apply(next, readyRef.current));
+    // ready() 内会先 showInactive 再返回队列，因此从这里开始才算“窗口已展示”。
+    void window.reminderPaper.ready().then(next => { readyRef.current = true; apply(next, true); });
     const resize = (): void => setSize({ x: 0, y: 0, width: innerWidth, height: innerHeight });
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
     const change = (): void => setReduced(motion.matches);

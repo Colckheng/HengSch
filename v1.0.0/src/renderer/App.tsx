@@ -239,10 +239,19 @@ function AppContent(): JSX.Element {
             </div>
           </div>
           {!isCompactMode && (
-            <footer className="page-footer">
-              <span className="foot-count">
-                <b>{pad(pendingCount)}</b> Pending · <b>{pad(completedCount)}</b> Completed ·{' '}
-                <b>{pad(state.todos.length)}</b> Total
+            <footer className={`page-footer ${isAiOpen ? 'ai-open' : ''}`}>
+              <span
+                className="foot-count"
+                title={`${pendingCount} Pending · ${completedCount} Completed · ${state.todos.length} Total`}
+              >
+                <span className="foot-label-full">
+                  <b>{pad(pendingCount)}</b> Pending · <b>{pad(completedCount)}</b> Completed ·{' '}
+                  <b>{pad(state.todos.length)}</b> Total
+                </span>
+                <span className="foot-label-short" aria-hidden="true">
+                  <b>{pad(pendingCount)}</b> P · <b>{pad(completedCount)}</b> D ·{' '}
+                  <b>{pad(state.todos.length)}</b> T
+                </span>
               </span>
               {syncStatus && (
                 <button

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, globalShortcut, ipcMain, screen } from 'electron';
+import { app, BrowserWindow, globalShortcut, ipcMain, powerMonitor, screen } from 'electron';
 import * as path from 'path';
 import { randomUUID } from 'crypto';
 import { isDeepStrictEqual } from 'node:util';
@@ -28,9 +28,9 @@ import {
   getSyncStatus,
   stopSyncService
 } from './sync-service';
-import { initReminderService, stopReminderService, listOpenReminders, runReminderAction } from './reminder-service';
+import { initReminderService, stopReminderService, listOpenReminders, runReminderAction, setReminderGate } from './reminder-service';
 import { initAiService, runAiChat, cancelAiChat, commitProposal, commitProposalBatch, rejectProposal, refreshProposalExpiry, listQueuedProposals, maskedAiSettings, writeAiSettings, testAiConnection, setDrawerOpen, type AiChatMessage, type AiSettings } from './ai-service';
-import { initVoiceService, getVoiceModelStatus, startVoiceModelDownload, transcribe } from './voice-service';
+import { initVoiceService, getVoiceModelStatus, setVoiceEngine, startVoiceModelDownload, transcribe } from './voice-service';
 import { previewPaper } from './paper-window';
 import { mergeSyncStates } from '@hengsch/shared-logic';
 import type { Todo, Group } from '@hengsch/shared-types';
@@ -563,11 +563,24 @@ app.whenReady().then(() => {
   };
   initMonitorService(store, pushToRenderer);
   initSyncService(store, pushToRenderer);
+  // 锁屏/休眠期间只入队，不弹新纸片；恢复后由原扫描按容量补弹。
+  let screenLocked = false;
+  let suspended = false;
+  const syncReminderGate = (): void => {
+    setReminderGate(suspended ? 'suspended' : screenLocked ? 'locked' : 'running');
+  };
   initReminderService(store, pushToRenderer);
+  powerMonitor.on('lock-screen', () => { screenLocked = true; syncReminderGate(); });
+  powerMonitor.on('unlock-screen', () => { screenLocked = false; syncReminderGate(); });
+  powerMonitor.on('suspend', () => { suspended = true; syncReminderGate(); });
+  powerMonitor.on('resume', () => { suspended = false; syncReminderGate(); });
   initAiService(store, pushToRenderer);
   initVoiceService({
     bundledDir: app.isPackaged ? path.join(process.resourcesPath, 'whisper') : path.join(__dirname, '..', '..', 'resources', 'whisper'),
     userDataDir: path.join(app.getPath('userData'), 'whisper'),
+    senseVoiceDir: app.isPackaged ? path.join(process.resourcesPath, 'sensevoice') : path.join(__dirname, '..', '..', 'resources', 'sensevoice'),
+    readEngine: () => store.get('voiceEngine'),
+    writeEngine: engine => store.set('voiceEngine', engine),
     push: pushToRenderer
   });
   createWindow();
@@ -959,6 +972,11 @@ ipcMain.handle('ai:voice', async (event, data: unknown) => {
 ipcMain.handle('ai:voice-model:get', event => {
   assertTrustedSender(event);
   return getVoiceModelStatus();
+});
+
+ipcMain.handle('ai:voice-model:select', (event, engine: unknown) => {
+  assertTrustedSender(event);
+  return setVoiceEngine(engine);
 });
 
 ipcMain.handle('ai:voice-model:download', async event => {

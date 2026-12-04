@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import { IconClose } from './Icons';
 import { ModalFrame } from './ConfirmDialog';
 import { SwissSelect } from './SwissSelect';
-import type { AiMaskedSettings, VoiceModelStatus } from '../types/electron';
+import type { AiMaskedSettings, VoiceEngine, VoiceModelStatus } from '../types/electron';
 
 interface AISettingsModalProps {
   isOpen: boolean;
@@ -150,6 +150,18 @@ export function AISettingsModal({ isOpen, onClose, onSaved }: AISettingsModalPro
     }
   };
 
+  const updateVoiceEngine = async (engine: VoiceEngine) => {
+    setVoiceBusy(true);
+    setNotice(null);
+    try {
+      setVoice(await window.electronAPI.ai.voiceModelSelect(engine));
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : '语音引擎切换失败');
+    } finally {
+      setVoiceBusy(false);
+    }
+  };
+
   const voiceChip = !voice
     ? '…'
     : !voice.exeReady
@@ -160,7 +172,7 @@ export function AISettingsModal({ isOpen, onClose, onSaved }: AISettingsModalPro
           ? `下载中 ${Math.round(voice.progress * 100)}%`
           : voice.state === 'error'
             ? '失败'
-            : '未下载';
+            : voice.engine === 'sensevoice' ? '安装包缺少模型' : '未下载';
 
   return (
     <ModalFrame label="AI 设置" onClose={onClose} className="modal-content sync-modal">
@@ -238,6 +250,19 @@ export function AISettingsModal({ isOpen, onClose, onSaved }: AISettingsModalPro
 
           <div className="sync-key-block">
             <h3>语音模型</h3>
+            <label className="sync-wide">
+              识别引擎
+              <SwissSelect
+                id="voice-engine"
+                value={voice?.engine ?? 'whisper'}
+                onChange={value => void updateVoiceEngine(value === 'sensevoice' ? 'sensevoice' : 'whisper')}
+                disabled={!voice || voiceBusy}
+                options={[
+                  { value: 'whisper', label: 'Whisper（默认）' },
+                  { value: 'sensevoice', label: 'SenseVoice（快速模式）' }
+                ]}
+              />
+            </label>
             <div className="sync-status-row">
               <span className={`sync-status-chip ${voice && (voice.state === 'error' || !voice.exeReady) ? 'error' : ''}`}>{voiceChip}</span>
               {voice?.state === 'error' && <span className="sync-notice">{voice.error}</span>}
@@ -250,13 +275,18 @@ export function AISettingsModal({ isOpen, onClose, onSaved }: AISettingsModalPro
                 <span>{Math.round(voice.progress * 100)}%</span>
               </div>
             )}
-            {voice && voice.state !== 'ready' && voice.state !== 'downloading' && (
+            {voice?.engine === 'whisper' && voice.state !== 'ready' && voice.state !== 'downloading' && (
               <div className="sync-actions">
                 <button type="button" className="button button-secondary" onClick={() => void handleVoiceDownload()} disabled={voiceBusy}>
                   {voiceBusy ? '下载中…' : voice.state === 'error' ? '重试' : '下载模型'}
                 </button>
               </div>
             )}
+            <details>
+              <summary>关于语音模型与致谢</summary>
+              <p>SenseVoiceSmall 由 Alibaba Group / FunAudioLLM 发布，模型权重采用 FunASR Model Open Source License Agreement v1.1。快速模式使用 sherpa-onnx 转换的 INT8 模型和 ONNX Runtime。</p>
+              <p>模型来源：github.com/QwenAudio/SenseVoice。安装目录的 third-party 文件夹提供许可与转换来源。</p>
+            </details>
           </div>
         </div>
     </ModalFrame>

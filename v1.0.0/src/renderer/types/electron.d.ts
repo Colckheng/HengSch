@@ -12,20 +12,16 @@ export interface AiMaskedSettings {
 export interface OpenReminderItem {
   todoId: string;
   remindAt: number;
+  /** 纸片已实际展示的时刻；缺省表示仍在排队 */
+  shownAt?: number;
   title: string;
   description?: string;
   group?: string;
   color?: string;
 }
 
-export interface VoiceModelStatus {
-  state: 'ready' | 'missing' | 'downloading' | 'error';
-  /** 0..1，downloading 时有效 */
-  progress: number;
-  /** whisper-cli.exe 是否就位 */
-  exeReady: boolean;
-  error?: string;
-}
+import type { VoiceEngine, VoiceModelStatus } from '../../main/voice-service';
+export type { VoiceEngine, VoiceModelStatus };
 
 export interface VoiceTranscribeProgress {
   phase: 'load' | 'decode' | 'progress' | 'done';
@@ -103,6 +99,7 @@ export interface ElectronAPI {
     settingsTest: (key?: string) => Promise<{ ok: boolean; message: string }>;
     voice: (data: ArrayBuffer | Uint8Array) => Promise<{ text: string }>;
     voiceModelStatus: () => Promise<VoiceModelStatus>;
+    voiceModelSelect: (engine: VoiceEngine) => Promise<VoiceModelStatus>;
     voiceModelDownload: () => Promise<VoiceModelStatus>;
     drawerStatus: (open: boolean) => Promise<boolean>;
     monitorAnswer: (todoId: string, answer: 'complete' | 'keep') => Promise<boolean>;

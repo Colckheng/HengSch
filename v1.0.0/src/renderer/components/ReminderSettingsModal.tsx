@@ -142,6 +142,7 @@ export function ReminderSettingsModal({ isOpen, onClose }: ReminderSettingsModal
                       <span className="reminder-queue-title" title={item.description || item.title}>{item.title}</span>
                       <span className="reminder-queue-meta">
                         {formatTime(item.remindAt)}
+                        {item.shownAt ? ' · 已展示' : ' · 排队中'}
                         {item.group ? ` · ${item.group}` : ''}
                       </span>
                     </div>

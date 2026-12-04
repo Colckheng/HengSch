@@ -606,11 +606,24 @@ button {
 }
 
 .page-footer .foot-count {
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.foot-label-short {
+  display: none;
+}
+
+/* 抽屉挤压主区后改用短标签，避免完整统计被截成省略号 */
+.page-footer.ai-open .foot-label-full {
+  display: none;
+}
+
+.page-footer.ai-open .foot-label-short {
+  display: inline;
 }
 
 .page-footer .foot-count b {
@@ -645,7 +658,10 @@ button {
 }
 
 .foot-sync {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   border: none;
   background: none;
   cursor: pointer;

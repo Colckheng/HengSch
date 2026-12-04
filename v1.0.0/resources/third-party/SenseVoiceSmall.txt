@@ -1,0 +1,16 @@
+SenseVoiceSmall
+Model authors and source: Alibaba Group / FunAudioLLM (QwenAudio)
+Official project: https://github.com/QwenAudio/SenseVoice
+Official model: https://huggingface.co/FunAudioLLM/SenseVoiceSmall
+Model agreement referenced by the official model card: FunASR Model Open Source License Agreement v1.1
+https://github.com/modelscope/FunASR/blob/58830eca4012644aac0c3218c3ccc7d98f003fda/MODEL_LICENSE
+
+The optional local test build uses the SenseVoiceSmall INT8 ONNX conversion
+and token file published by csukuangfj for sherpa-onnx.
+https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/tree/2365baeacb507f821a0c8120fcee3d484dba7a07
+The scope of redistribution for these exact converted files is pending
+artifact-specific upstream clarification: https://github.com/modelscope/FunASR/issues/3715
+
+Local test runtime: sherpa-onnx v2.0.1 (Apache-2.0) and ONNX Runtime (MIT).
+https://github.com/k2-fsa/sherpa-onnx
+https://github.com/microsoft/onnxruntime

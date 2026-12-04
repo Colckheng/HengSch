@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -6,11 +6,14 @@ import path from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
+export type VoiceEngine = 'whisper' | 'sensevoice';
+
 export interface VoiceModelStatus {
+  engine: VoiceEngine;
   state: 'ready' | 'missing' | 'downloading' | 'error';
   /** 0..1，downloading 时有效 */
   progress: number;
-  /** whisper-cli.exe 是否随包/随仓库就位 */
+  /** 当前引擎的运行组件是否就位 */
   exeReady: boolean;
   error?: string;
 }
@@ -20,6 +23,9 @@ export interface VoiceServiceDeps {
   bundledDir: string;
   /** %APPDATA%/hengsch/whisper（模型下载目标） */
   userDataDir: string;
+  senseVoiceDir?: string;
+  readEngine?: () => unknown;
+  writeEngine?: (engine: VoiceEngine) => void;
   push: (channel: string, payload: unknown) => void;
 }
 
@@ -29,6 +35,9 @@ const MODEL_URL = 'https://hf-mirror.com/ggerganov/whisper.cpp/resolve/main/ggml
 const MODEL_SHA256 = 'ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb';
 const MODEL_SIZE = 190085487;
 const EXE_FILE = 'whisper-cli.exe';
+const SENSEVOICE_RUNTIME = ['sherpa-onnx-offline.exe', 'onnxruntime.dll', 'onnxruntime_providers_shared.dll'];
+const SENSEVOICE_MODEL = { name: 'model.int8.onnx', size: 239233841, sha: 'c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51' };
+const SENSEVOICE_TOKENS = { name: 'tokens.txt', size: 315894, sha: 'f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc' };
 const MAX_VOICE_BYTES = 10 * 1024 * 1024;
 /** 设计「音频×3 封顶 30s」漏算 190MB 模型加载，补 10s 下限 */
 const MIN_TIMEOUT_S = 10;
@@ -72,18 +81,18 @@ function sha256File(file: string): Promise<string> {
 }
 
 /** 全量 sha 校验，按 路径+mtime+size 记忆，一会话只算一次 */
-async function verifyModel(file: string): Promise<boolean> {
+async function verifyModel(file: string, size = MODEL_SIZE, sha = MODEL_SHA256): Promise<boolean> {
   let stat: fs.Stats;
   try {
     stat = fs.statSync(file);
   } catch {
     return false;
   }
-  if (stat.size !== MODEL_SIZE) return false;
+  if (!stat.isFile() || stat.size !== size) return false;
   const key = `${file}|${stat.size}|${stat.mtimeMs}`;
   const cached = verified.get(key);
   if (cached !== undefined) return cached;
-  const ok = (await sha256File(file)) === MODEL_SHA256;
+  const ok = (await sha256File(file)) === sha;
   verified.set(key, ok);
   return ok;
 }
@@ -99,25 +108,57 @@ async function resolveModel(d: VoiceServiceDeps): Promise<{ file: string; valid:
   return corrupt ? { file: candidates[0], valid: false } : null;
 }
 
-export async function getVoiceModelStatus(): Promise<VoiceModelStatus> {
+function selectedEngine(d: VoiceServiceDeps): VoiceEngine {
+  return d.readEngine?.() === 'sensevoice' ? 'sensevoice' : 'whisper';
+}
+
+async function getSenseVoiceStatus(d: VoiceServiceDeps): Promise<VoiceModelStatus> {
+  const directory = d.senseVoiceDir;
+  const engine = 'sensevoice';
+  const exeReady = !!directory && SENSEVOICE_RUNTIME.every(name => fs.existsSync(path.join(directory, name)));
+  const assets = [SENSEVOICE_MODEL, SENSEVOICE_TOKENS];
+  if (!directory || !assets.every(asset => fs.existsSync(path.join(directory, asset.name)))) {
+    return { engine, exeReady, state: 'missing', progress: 0 };
+  }
+  const valid = await Promise.all(assets.map(asset => verifyModel(path.join(directory, asset.name), asset.size, asset.sha)));
+  return valid.every(Boolean)
+    ? { engine, exeReady, state: 'ready', progress: 1 }
+    : { engine, exeReady, state: 'error', progress: 0, error: 'SenseVoice 模型校验失败' };
+}
+
+export async function setVoiceEngine(engine: unknown): Promise<VoiceModelStatus> {
+  if (engine !== 'whisper' && engine !== 'sensevoice') throw new Error('未知语音引擎');
   const d = requireDeps();
+  const status = await getVoiceModelStatus(engine);
+  d.writeEngine?.(engine);
+  d.push(PROGRESS_CHANNEL, status);
+  return status;
+}
+
+export async function getVoiceModelStatus(engine = selectedEngine(requireDeps())): Promise<VoiceModelStatus> {
+  const d = requireDeps();
+  if (engine === 'sensevoice') return getSenseVoiceStatus(d);
   const exeReady = fs.existsSync(exePath(d));
-  if (downloadActive) return { state: 'downloading', progress: downloadProgress, exeReady };
+  if (downloadActive) return { engine, state: 'downloading', progress: downloadProgress, exeReady };
   const model = await resolveModel(d);
-  if (model?.valid) return { state: 'ready', progress: 1, exeReady };
-  if (model && !model.valid) return { state: 'error', progress: 0, exeReady, error: '模型校验失败' };
-  if (downloadError) return { state: 'error', progress: 0, exeReady, error: downloadError };
-  return { state: 'missing', progress: 0, exeReady };
+  if (model?.valid) return { engine, state: 'ready', progress: 1, exeReady };
+  if (model && !model.valid) return { engine, state: 'error', progress: 0, exeReady, error: '模型校验失败' };
+  if (downloadError) return { engine, state: 'error', progress: 0, exeReady, error: downloadError };
+  return { engine, state: 'missing', progress: 0, exeReady };
 }
 
 function emitStatus(): void {
-  if (!deps) return;
-  void getVoiceModelStatus().then((status) => deps?.push(PROGRESS_CHANNEL, status));
+  const d = deps;
+  if (!d || selectedEngine(d) !== 'whisper') return;
+  void getVoiceModelStatus('whisper').then(status => {
+    if (deps === d && selectedEngine(d) === 'whisper') d.push(PROGRESS_CHANNEL, status);
+  }).catch(error => console.error('Voice model status failed', error));
 }
 
 export async function startVoiceModelDownload(): Promise<VoiceModelStatus> {
   const d = requireDeps();
-  if (downloadActive) return getVoiceModelStatus();
+  if (selectedEngine(d) !== 'whisper') throw new Error('SenseVoice 模型随安装包提供');
+  if (downloadActive) return getVoiceModelStatus('whisper');
   downloadActive = true;
   downloadProgress = 0;
   downloadError = null;
@@ -164,7 +205,7 @@ export async function startVoiceModelDownload(): Promise<VoiceModelStatus> {
     downloadActive = false;
     emitStatus();
   }
-  return getVoiceModelStatus();
+  return getVoiceModelStatus('whisper');
 }
 
 function wavSeconds(data: Buffer): number {
@@ -238,18 +279,66 @@ function runWhisper(exe: string, model: string, wav: string, timeoutMs: number):
   });
 }
 
+function runSenseVoice(directory: string, wav: string, timeoutMs: number, push: VoiceServiceDeps['push']): Promise<{ text: string }> {
+  push(TRANSCRIBE_CHANNEL, { phase: 'load' });
+  return new Promise((resolve, reject) => {
+    const child = execFile(path.join(directory, SENSEVOICE_RUNTIME[0]), [
+      `--sense-voice-model=${path.join(directory, SENSEVOICE_MODEL.name)}`,
+      `--tokens=${path.join(directory, SENSEVOICE_TOKENS.name)}`,
+      '--sense-voice-language=auto', '--sense-voice-use-itn=1', `--num-threads=${WHISPER_THREADS}`,
+      '--provider=cpu', '--debug=0', wav
+    ], { cwd: directory, windowsHide: true, timeout: timeoutMs, encoding: 'utf8' }, (error, stdout, stderr) => {
+      push(TRANSCRIBE_CHANNEL, { phase: 'done' });
+      if (error) {
+        reject(new Error(error.killed ? '识别超时' : 'SenseVoice 识别失败'));
+        return;
+      }
+      for (const line of `${stdout}\n${stderr}`.split(/\r?\n/)) {
+        if (!line.trimStart().startsWith('{')) continue;
+        try {
+          const result = JSON.parse(line);
+          if (typeof result.text === 'string') {
+            resolve({ text: result.text.trim() });
+            return;
+          }
+        } catch {
+          continue;
+        }
+      }
+      reject(new Error('SenseVoice 未返回有效识别结果'));
+    });
+    const onDecode = (chunk: Buffer) => {
+      if (!chunk.toString('utf8').includes('recognizer created')) return;
+      child.stderr?.off('data', onDecode);
+      push(TRANSCRIBE_CHANNEL, { phase: 'decode' });
+    };
+    child.stderr?.on('data', onDecode);
+  });
+}
+
 export async function transcribe(data: Buffer): Promise<{ text: string }> {
   const d = requireDeps();
-  if (!fs.existsSync(exePath(d))) throw new Error('语音组件未安装');
-  const model = await resolveModel(d);
-  if (!model?.valid) throw new Error('语音模型未下载');
   if (data.length < 44 || data.length > MAX_VOICE_BYTES) throw new Error('录音数据无效');
+  const engine = selectedEngine(d);
+  let model: string | undefined;
+  if (engine === 'sensevoice') {
+    const status = await getSenseVoiceStatus(d);
+    if (!status.exeReady) throw new Error('SenseVoice 组件缺失');
+    if (status.state !== 'ready') throw new Error(status.error ?? 'SenseVoice 模型缺失');
+  } else {
+    if (!fs.existsSync(exePath(d))) throw new Error('语音组件未安装');
+    const resolved = await resolveModel(d);
+    if (!resolved?.valid) throw new Error('语音模型未下载');
+    model = resolved.file;
+  }
   const wav = path.join(os.tmpdir(), `hengsch-voice-${process.pid}-${Date.now()}-${Math.floor(Math.random() * 1e6)}.wav`);
   fs.writeFileSync(wav, data);
   try {
     const seconds = wavSeconds(data);
-    const timeoutMs = Math.min(Math.max(seconds * 3, MIN_TIMEOUT_S), MAX_TIMEOUT_S) * 1000;
-    return await runWhisper(exePath(d), model.file, wav, timeoutMs);
+    const timeoutMs = Math.ceil(Math.min(Math.max(seconds * 3, MIN_TIMEOUT_S), MAX_TIMEOUT_S) * 1000);
+    return model
+      ? await runWhisper(exePath(d), model, wav, timeoutMs)
+      : await runSenseVoice(d.senseVoiceDir!, wav, timeoutMs, d.push);
   } finally {
     fs.rmSync(wav, { force: true });
   }

@@ -1,8 +1,9 @@
 import type Store from 'electron-store';
 import type { Todo, Group } from '@hengsch/shared-types';
 import { shouldRemind } from '@hengsch/shared-logic';
-import { presentPaper, removePaper, paperCapacity, onPaperAction, onPaperResolved, stopPaperWindow, type PaperAction } from './paper-window';
+import { presentPaper, removePaper, paperCapacity, onPaperAction, onPaperResolved, onPaperShown, stopPaperWindow, type PaperAction } from './paper-window';
 import { applyReminderCommand } from './reminder-command';
+import { canPresent, markShown, sameQueue, type OpenReminder, type SessionGate } from './reminder-queue';
 import { randomUUID } from 'crypto';
 
 export interface ReminderSettings {
@@ -34,9 +35,22 @@ let push: PushToRenderer = () => undefined;
 let timer: ReturnType<typeof setInterval> | undefined;
 const active = new Map<string, number>();
 const finishing = new Set<string>();
-type OpenReminder = { todoId: string; remindAt: number };
+let sessionGate: SessionGate = 'running';
 function openReminders(): OpenReminder[] {
-  const value = storeRef?.get('openPaperReminders'); return Array.isArray(value) ? value : [];
+  const value = storeRef?.get('openPaperReminders');
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((item): item is OpenReminder => Boolean(item) && typeof item.todoId === 'string' && typeof item.remindAt === 'number')
+    .map(item => typeof item.shownAt === 'number'
+      ? { todoId: item.todoId, remindAt: item.remindAt, shownAt: item.shownAt }
+      : { todoId: item.todoId, remindAt: item.remindAt });
+}
+export function setReminderGate(next: SessionGate): void {
+  sessionGate = next;
+  // 解锁/唤醒时立即重扫，不必等下一拍；每秒扫描仍作为兜底。
+  if (next === 'running' && storeRef) {
+    try { scanReminders(); } catch (error) { console.error('Reminder scan failed', error); }
+  }
 }
 export function scanReminders(): void {
   if (!storeRef) return;
@@ -54,7 +68,9 @@ export function scanReminders(): void {
     if (!open.some(p => p.todoId === todo.id && p.remindAt === todo.remindAt)) open.push({ todoId: todo.id, remindAt: todo.remindAt! });
   }
   // Persist queued as well as visible reminders, including across midnight.
-  if (JSON.stringify(open) !== JSON.stringify(openReminders())) storeRef.set('openPaperReminders', open);
+  if (!sameQueue(open, openReminders())) storeRef.set('openPaperReminders', open);
+  // 锁屏/休眠期间只入队，不创建新纸片；解锁/唤醒后由 setReminderGate('running') 再扫描。
+  if (!canPresent(sessionGate)) return;
   for (const todo of due) {
     if (active.size >= paperCapacity()) break;
     if (active.has(todo.id)) continue;
@@ -62,6 +78,14 @@ export function scanReminders(): void {
     active.set(todo.id, todo.remindAt!);
     if (!presentPaper({ todoId: todo.id, title: todo.title, description: todo.description, remindAt: todo.remindAt!, color: group?.color, group: group?.name })) active.delete(todo.id);
   }
+}
+function handleShown(items: Array<{ todoId: string; remindAt: number }>): void {
+  if (!storeRef) return;
+  const current = openReminders();
+  const now = Date.now();
+  let next = current;
+  for (const item of items) next = markShown(next, item.todoId, item.remindAt, now);
+  if (!sameQueue(next, current)) storeRef.set('openPaperReminders', next);
 }
 function handleAction(command: PaperAction): void {
   if (!storeRef) throw new Error('Reminder service stopped');
@@ -79,6 +103,8 @@ function handleAction(command: PaperAction): void {
 export interface OpenReminderItem {
   todoId: string;
   remindAt: number;
+  /** 纸片已实际展示的时刻；缺省表示仍在排队 */
+  shownAt?: number;
   title: string;
   description?: string;
   group?: string;
@@ -97,7 +123,7 @@ export function listOpenReminders(): OpenReminderItem[] {
     if (!todo || todo.deleted || todo.status !== 'pending' || todo.remindAt !== queued.remindAt) continue;
     if (!shouldRemind(todo, now)) continue;
     const group = groups.find(g => g.id === todo.groupId && !g.deleted);
-    items.push({ todoId: todo.id, remindAt: queued.remindAt, title: todo.title, description: todo.description, group: group?.name, color: group?.color });
+    items.push({ todoId: todo.id, remindAt: queued.remindAt, shownAt: queued.shownAt, title: todo.title, description: todo.description, group: group?.name, color: group?.color });
   }
   return items.sort((a, b) => a.remindAt - b.remindAt || a.todoId.localeCompare(b.todoId));
 }
@@ -115,6 +141,7 @@ export function runReminderAction(command: PaperAction): { ok: boolean; error?: 
 export function initReminderService(store: Store, pushToRenderer: PushToRenderer): void {
   storeRef = store; push = pushToRenderer;
   onPaperAction(handleAction);
+  onPaperShown(handleShown);
   onPaperResolved(id => { active.delete(id); finishing.delete(id); });
   const safeScan = (): void => { try { scanReminders(); } catch (error) { console.error('Reminder scan failed', error); } };
   safeScan(); timer = setInterval(safeScan, 1000);

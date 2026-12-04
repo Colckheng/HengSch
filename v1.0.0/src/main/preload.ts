@@ -81,6 +81,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     settingsTest: (key?: string) => ipcRenderer.invoke('ai:settings:test', key),
     voice: (data: ArrayBuffer | Uint8Array) => ipcRenderer.invoke('ai:voice', data),
     voiceModelStatus: () => ipcRenderer.invoke('ai:voice-model:get'),
+    voiceModelSelect: (engine: unknown) => ipcRenderer.invoke('ai:voice-model:select', engine),
     voiceModelDownload: () => ipcRenderer.invoke('ai:voice-model:download'),
     drawerStatus: (open: boolean) => ipcRenderer.invoke('ai:drawer:status', open),
     monitorAnswer: (todoId: string, answer: 'complete' | 'keep') => ipcRenderer.invoke('ai:monitor-answer', { todoId, answer }),

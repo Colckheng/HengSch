@@ -9,6 +9,7 @@ const committed = new Set<string>();
 const previews = new Set<string>();
 let actionHandler: (action: PaperAction) => void = () => undefined;
 let resolvedHandler: (id: string) => void = () => undefined;
+let shownHandler: (papers: Array<{ todoId: string; remindAt: number }>) => void = () => undefined;
 let poll: ReturnType<typeof setInterval> | undefined;
 let regions: HitRegion[] = [];
 let captured = false;
@@ -57,7 +58,16 @@ const authorized = (event: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent):
 ipcMain.handle('reminder-paper:ready', event => {
   if (!authorized(event)) throw new Error('Unauthorized');
   win?.setAlwaysOnTop(true, 'screen-saver');
-  win?.showInactive(); return [...papers.values()];
+  win?.showInactive();
+  return [...papers.values()];
+});
+ipcMain.on('reminder-paper:shown', (event, items: Array<{ todoId: string; remindAt: number }>) => {
+  if (!authorized(event) || !Array.isArray(items)) return;
+  const visible = items.filter(item => {
+    const paper = item && papers.get(item.todoId);
+    return paper?.remindAt === item.remindAt;
+  }).map(item => ({ todoId: item.todoId, remindAt: item.remindAt }));
+  if (visible.length) shownHandler(visible);
 });
 ipcMain.on('reminder-paper:regions', (event, next: HitRegion[], held: boolean) => {
   if (!authorized(event) || !Array.isArray(next)) return;
@@ -87,6 +97,7 @@ export function removePaper(todoId: string): void {
 }
 export function onPaperAction(callback: (action: PaperAction) => void): void { actionHandler = callback; }
 export function onPaperResolved(callback: (id: string) => void): void { resolvedHandler = callback; }
+export function onPaperShown(callback: (papers: Array<{ todoId: string; remindAt: number }>) => void): void { shownHandler = callback; }
 export function presentPaper(payload: PaperPayload): boolean {
   if (!ensureWindow()) return false;
   papers.set(payload.todoId, payload); broadcast(); return true;
