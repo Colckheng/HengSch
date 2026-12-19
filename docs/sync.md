@@ -41,6 +41,35 @@
 - 解析入口：`parseSyncFile(text)` — 非 JSON、缺数组、`version !== 1` 均返回 `null`
 - 解析为 `null` 时显示 `REMOTE ERROR` 并**停止本轮且不写回**（防止坏档覆盖）
 
+### 项目进度：独立 `projects.json`
+
+项目数据**不进入** `sync.json`。已出厂客户端写回 `sync.json` 时只序列化 `todos/groups`，若把项目塞进同一文件会被静默抹掉。
+
+```jsonc
+{
+  "version": 1,
+  "projects": [ /* Project[] 含墓碑 */ ],
+  "milestones": [ /* ProjectMilestone[] 含墓碑 */ ],
+  "logs": [ /* ProjectLog[] 含墓碑 */ ],
+  "writer": { "deviceId": "...", "at": 1728000000000 }
+}
+```
+
+合并入口 `mergeProjectStates`：
+
+- 三集合分别 LWW + 30 天墓碑清除
+- 孤儿里程碑 / 日志丢弃
+- `progressMode=auto` 项目按里程碑重算进度
+- 确定性排序（项目 `order`、里程碑 `projectId+order`、日志 `at` 倒序）
+
+接口（Bearer 鉴权，与 `/sync` 同 token）：
+
+| 方法 | 路径 | 行为 |
+|---|---|---|
+| GET | `/projects` | `200 {etag, state}`；无文件为 `{etag:null,state:null}` |
+| PUT | `/projects?etag=<当前etag>` | 完整 `{version:1,projects,milestones,logs}`。Web 在首次建档或更新遇到 409 后重新读取并合并，总计最多写入 3 次 |
+| POST | `/ai/projects` | 返回 `{reply, actions}`。未配 `AI_API_KEY` 时返回 503，提案结构非法、引用不在快照内或超过 20 条时整批拒绝并返回 502 |
+
 ---
 
 ## 三、记录级同步元数据
@@ -98,7 +127,7 @@
 | **鉴权** | `Authorization: Bearer <token>` → SHA256 + `timingSafeEqual` (常数时间、避免长度泄漏)；token <8 字符 fail-closed |
 | **原子写** | `<file>.tmp.<pid>.<seq>` (wx + mode 0600) 写入后 `rename`，失败清理 tmp |
 | **写串行化** | Promise 链，check+write 原子成对，防并发双过 etag 检查 |
-| **CORS** | `Access-Control-Allow-Origin: *`，Methods `GET, PUT, OPTIONS`，Headers `Authorization, Content-Type` |
+| **CORS** | `Access-Control-Allow-Origin: *`，Methods `GET, PUT, POST, OPTIONS`，Headers `Authorization, Content-Type` |
 | **配置** (`.env`，systemd EnvironmentFile) | `SYNC_PORT`(8642)、`SYNC_FILE`、`SYNC_TOKEN`(32+字节随机串，**仅 .env、已 gitignore**) |
 
 ---

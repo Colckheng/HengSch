@@ -56,6 +56,8 @@ HengSch Todo 不是一个「打开就写、关掉就忘」的清单工具。它�
 | 触屏长按 300ms 拖拽排序（黑线落点、拖后抑制误触点击） | `src/styles/index.css`、`src/components/TodoList.tsx` |
 | PWA：离线可用 + 安装到主屏，Service Worker `autoUpdate` | `vite.config.ts`（`vite-plugin-pwa`，workbox 预缓存） |
 | HTTP 云同步：首拍 5s、周期 60s、离线退避、409 重试 ≤3 次、`visibilitychange` / `online` 触发 | `src/context/SyncContext.tsx`、`src/utils/syncConfig.ts` |
+| **项目进度栏目**：Tasks / Projects 顶层切换、里程碑自动折算进度、日志、独立 `projects.json` 同步 | `src/App.tsx`、`src/context/ProjectContext.tsx`、`src/context/ProjectSyncContext.tsx`、`src/components/Project*.tsx` |
+| 项目 AI 面板：`POST /ai/projects` 生成变更 → 用户确认后落盘 | `src/components/ProjectAiPanel.tsx`、`services/sync-bridge/src/ai-projects.js` |
 
 ### 移动端（`v1.1.0-an/`）
 
@@ -81,7 +83,7 @@ HengSch Todo 不是一个「打开就写、关掉就忘」的清单工具。它�
 | CORS：允许 Web 浏览器直连 | `src/server.js` 的 `CORS_HEADERS` |
 | 部署验收探针 9 项 + systemd 单元 | `scripts/probe.sh`、`deploy/sync-bridge.service` |
 
-> **两处明确不在范围内**：Web 端与移动端**没有**进程监测与纸片提醒（`monitor` 字段只在桌面端使用；`remindAt` 只在桌面端与移动端本地提醒中使用）；AI 待办管家**只有桌面端有**（DeepSeek 调用只存在于 `v1.0.0/src/main/ai-service.ts`），Web 与移动端不含任何 AI 代码。
+> 进程监测、纸片提醒与 AI 待办管家仅在桌面端提供。Web 端另有项目 AI 面板，由同步桥调用模型，变更需用户确认。项目界面当前仅有 Web 本地验收记录，桌面与手机端的交互待定。
 
 ---
 
@@ -93,6 +95,8 @@ HengSch Todo 不是一个「打开就写、关掉就忘」的清单工具。它�
 | **Web** | `v1.1.0-web/` | `1.1.0`（`v1.1.0-web/package.json`） | Vite 5 · React 18 · TypeScript · vite-plugin-pwa | 可用：Swiss UI · PWA · HTTP 同步 · 响应式 |
 | **移动** | `v1.1.0-an/` | `app.json` = `1.1.0`（包 `package.json` 为 Expo 占位 `0.0.1`） | Expo 51 · RN 0.74.5 · React 18.2 · expo-notifications | 可用：待办 / 分组 / HTTP 同步 / 本机提醒 / 左滑手势 / Android 小组件；循环续期已统一为“完成即续期”，新 APK 模拟器复验通过，真机验收由用户决定跳过（未验证项见 `docs/evidence/mobile-enhancements/2026-12-04-device-acceptance-checklist.md`） |
 | **同步桥** | `services/sync-bridge/` | `1.0.0`（private） | Node ≥18 · 零依赖 HTTP 网关 | 可用：提供 systemd 单元与部署文档，自行部署 |
+
+> 项目进度使用独立 `projects.json`，与 `sync.json` 完全分离；旧版客户端写同步不会覆盖项目数据。设计与 AI 接口见 `docs/plans/2026-12-04-project-progress-ai.md`。
 
 ### 版本体系说明
 
@@ -194,7 +198,7 @@ npm start              # node src/server.js，默认监听 0.0.0.0:8642
 | `docs/sync.md` | 同步协议：`sync.json` 格式、LWW 合并算法、桥协议、三端同步行为 |
 | `docs/deployment.md` | 云端部署运维：nginx、systemd、发布流程、验收、备份、故障排查 |
 | `docs/evidence/` | 验收证据：AI 助手验收报告、纸片提醒集成记录与截图、移动端增强构建记录 |
-| `docs/plans/` | 设计文档与任务书（16 篇）：AI 抽屉、纸片提醒、进程监测、移动端增强等 |
+| `docs/plans/` | 项目进度、AI 抽屉、纸片提醒、进程监测、移动端增强等设计文档与任务书 |
 | `DEVELOPMENT_PLAN.md` | 多端规划、里程碑与变更记录 |
 
 ### 三端如何引用共享代码
@@ -218,8 +222,8 @@ npm start              # node src/server.js，默认监听 0.0.0.0:8642
 | `npm run build` | = `build:web`，**只构建 Web 端**（`tsc && vite build`），不构建桌面端 |
 | `npm run build:web` | `npm run build --workspace=v1.1.0-web` → Web 端 `tsc && vite build` |
 | `npm run build:packages` | `npm run build --workspaces --if-present` → 实际构建**所有 workspace**（桌面 `tsc && vite build`、Web、三个 shared 包 `tsc`）。⚠️ 干净检出上会失败：workspace 顺序里 `shared-logic` 的 `tsc` 早于 `shared-types`，找不到 `@hengsch/shared-types` 的 `dist` 类型；需先单独构建 `packages/shared-types` |
-| `npm test` | `npm test --workspaces --if-present && npm run test:bridge && npm run check:shared` → 桌面 92 项 + shared-logic 144 项 + 桥 13 项，最后校验移动端副本未漂移 |
-| `npm run test:bridge` | `npm test --prefix services/sync-bridge` → `node --test`，13 项 |
+| `npm test` | `npm test --workspaces --if-present && npm run test:bridge && npm run check:shared`，各套件数量见下方测试表 |
+| `npm run test:bridge` | `npm test --prefix services/sync-bridge` → `node --test` |
 | `npm run check:shared` | `npm run check:shared --prefix v1.1.0-an` → 比对 `v1.1.0-an/shared/` 与 `packages/*/src`，退出码 0 = 一致 |
 | `npm run sync-shared` | `npm run sync-shared --prefix v1.1.0-an` → 把 `packages/*/src` 拷进 `v1.1.0-an/shared/`，并把 `@hengsch/shared-types` 导入改写成相对路径 |
 | `npm run start:an` | `npm run start --prefix v1.1.0-an` → 先跑 `prestart`（sync-shared）再 `expo start --offline` |
@@ -250,7 +254,7 @@ npm start              # node src/server.js，默认监听 0.0.0.0:8642
 | Web | `npm run dev` / `build` / `preview` | 端口 5174 / `tsc && vite build` / 预览产物 |
 | 移动 | `npm run start` / `android` / `ios` / `web` | Expo 各平台命令，`pre*` 钩子自动 `sync-shared` |
 | 移动 | `npm run sync-shared` / `npm run check:shared` | 生成 / 校验内嵌副本 |
-| 桥 | `npm start` / `npm test` | `node src/server.js` / `node --test` 13 项 |
+| 桥 | `npm start` / `npm test` | `node src/server.js` / `node --test` |
 
 ---
 
@@ -334,9 +338,10 @@ Web 端  ──HTTP GET/PUT────────────────┤  
 | 套件 | 命令 | 数量 | 状态 |
 |---|---|---|---|
 | 桌面端 | `cd v1.0.0 && npm test` | **92 项**（esbuild 打包 7 个 `*.test.ts(x)` 后 `node --test`：`ai-service` / `ai-tools` / `ai-flow` / `reminder-command` / `reminder-queue` / `gesture` / `PaperBin`） | 全部通过 |
-| 共享逻辑 | `cd packages/shared-logic && npm test`（vitest） | **144 项**（`sync` 29 · `monitor` 42 · `todo-utils` 36 · `reminder` 20 · `reminder-schedule` 17） | 全部通过 |
-| 同步桥 | `cd services/sync-bridge && npm test`（`node --test`） | **13 项**（鉴权 / etag 409 / 原子写 / 并发 PUT / 回读 / CORS / 413 / 400 / 404 / 405） | 全部通过 |
-| 一次性全跑 | 仓库根 `npm test` | **249 项** = 92 + 144 + 13，末尾附 `check:shared` 副本一致性校验 | 全部通过 |
+| 共享逻辑 | `cd packages/shared-logic && npm test`（vitest） | **159 项**（`sync` 29 · `monitor` 42 · `todo-utils` 36 · `reminder` 20 · `reminder-schedule` 17 · `project` 15） | 全部通过 |
+| 同步桥 | `cd services/sync-bridge && npm test`（`node --test`） | **19 项**（鉴权、冲突、原子写、回读、CORS、项目同步和模拟 AI） | 全部通过 |
+| 一次性全跑 | 仓库根 `npm test` | **270 项** = 92 + 159 + 19，末尾附 `check:shared` 副本一致性校验 | 全部通过 |
+| Web 项目交互 | `npm run build:web` 后单独运行 [浏览器检查](v1.1.0-web/README.md#构建与门禁) | 9 种宽度，含减少动效、触屏模拟、键盘焦点、本地桥、模拟提案 | [本地通过](docs/plans/2026-12-04-project-progress-ai.md) |
 | 移动端 | `npx tsc --noEmit` + `npm run check:shared` | 无独立单测，业务逻辑由 shared-logic 覆盖 | 通过 |
 
 额外验收脚本（**不在** `npm test` 内）：
@@ -398,7 +403,7 @@ bash scripts/probe.sh http://<SERVER_IP>:8642 <SYNC_TOKEN>          # 9 项验�
 | [`services/sync-bridge/README.md`](services/sync-bridge/README.md) | 同步桥协议、systemd 部署、验收探针、三端配对 |
 | [`packages/README.md`](packages/README.md) | 三个共享包的导出 API 一览 |
 | [`docs/evidence/`](docs/evidence/) | 验收证据：AI 助手验收报告与手册核对、纸片提醒集成记录与截图、移动端模拟器复验、真机验收清单（含跳过决定） |
-| [`docs/plans/`](docs/plans/) | 设计文档与任务书（AI 抽屉、纸片提醒重建、进程监测裁决、移动端增强等 16 篇） |
+| [`docs/plans/`](docs/plans/) | 设计文档与任务书（项目进度、AI 抽屉、纸片提醒重建、进程监测裁决、移动端增强等） |
 
 ---
 

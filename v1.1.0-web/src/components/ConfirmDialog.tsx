@@ -8,6 +8,7 @@ interface ModalFrameProps {
   className?: string;
   overlayClassName?: string;
   describedBy?: string;
+  focusFirstField?: boolean;
 }
 
 export function ModalFrame({
@@ -16,7 +17,8 @@ export function ModalFrame({
   children,
   className = 'modal-content',
   overlayClassName = 'modal-overlay',
-  describedBy
+  describedBy,
+  focusFirstField = true
 }: ModalFrameProps): JSX.Element {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [returnFocus] = useState(() => document.activeElement instanceof HTMLElement ? document.activeElement : null);
@@ -25,13 +27,14 @@ export function ModalFrame({
     const dialog = dialogRef.current!;
     dialog.showModal();
     // 原生 dialog 会把焦点放到首个可聚焦元素（关闭按钮），这里改回表单首字段。
-    const field = dialog.querySelector<HTMLElement>('input, textarea, select');
-    field?.focus();
+    if (focusFirstField) {
+      dialog.querySelector<HTMLElement>('input, textarea, select')?.focus();
+    }
     return () => {
       dialog.close();
       if (returnFocus?.isConnected) returnFocus.focus();
     };
-  }, [returnFocus]);
+  }, [returnFocus, focusFirstField]);
 
   return createPortal(
     <dialog

@@ -4,15 +4,17 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { createBridge } = require('../src/server');
+const { MAX_ACTIONS } = require('../src/ai-projects');
 
 const TOKEN = 'test-token-0123456789abcdef';
 const BAD_TOKEN = 'wrong-token-0123456789ab';
 let dir;
 let file;
+let projectFile;
 let server;
 let base;
 
-function req(method, pathname, { token = TOKEN, body, headers = {} } = {}) {
+function req(method, pathname, { token = TOKEN, body, headers = {}, origin = base } = {}) {
   const opts = {
     method,
     headers: {
@@ -22,13 +24,20 @@ function req(method, pathname, { token = TOKEN, body, headers = {} } = {}) {
     },
     ...(body !== undefined ? { body } : {})
   };
-  return fetch(`${base}${pathname}`, opts);
+  return fetch(`${origin}${pathname}`, opts);
 }
 
 before(async () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bridge-test-'));
   file = path.join(dir, 'sync.json');
-  server = createBridge({ file, token: TOKEN, maxBody: 1024 });
+  projectFile = path.join(dir, 'projects.json');
+  server = createBridge({
+    file,
+    projectFile,
+    token: TOKEN,
+    maxBody: 1024,
+    env: {}
+  });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   base = `http://127.0.0.1:${server.address().port}`;
 });
@@ -142,4 +151,108 @@ test('OPTIONS 预检 → 204 + CORS 头', async () => {
 test('普通请求带 CORS 头', async () => {
   const res = await fetch(`${base}/health`);
   assert.strictEqual(res.headers.get('access-control-allow-origin'), '*');
+});
+
+test('projects 未建档 → etag/state 均为 null；鉴权失败 401', async () => {
+  assert.strictEqual((await req('GET', '/projects', { token: null })).status, 401);
+  const res = await req('GET', '/projects');
+  assert.strictEqual(res.status, 200);
+  assert.deepStrictEqual(await res.json(), { etag: null, state: null });
+});
+
+test('projects 建档、etag 冲突 409、结构错误 400', async () => {
+  const payload = JSON.stringify({ version: 1, projects: [{ id: 'p1' }], milestones: [], logs: [] });
+  const created = await req('PUT', '/projects?etag=', { body: payload });
+  assert.strictEqual(created.status, 200);
+  const { etag } = await created.json();
+  assert.match(etag, /^[0-9a-f]{12}$/);
+
+  const conflict = await req('PUT', '/projects?etag=deadbeef0000', { body: payload });
+  assert.strictEqual(conflict.status, 409);
+
+  const bad = await req('PUT', `/projects?etag=${etag}`, { body: JSON.stringify({ projects: [] }) });
+  assert.strictEqual(bad.status, 400);
+
+  const back = await (await req('GET', '/projects')).json();
+  assert.strictEqual(back.state, payload);
+});
+
+const messages = [{ role: 'user', content: '更新项目' }];
+const snapshot = { projects: [{ id: 'p1', milestones: [{ id: 'm1' }] }] };
+const aiBody = JSON.stringify({ messages, snapshot });
+const create = { type: 'project.create', draft: { name: '测试项目' } };
+
+test('AI 未配置返回 503，空消息 400，无鉴权 401', async () => {
+  const missing = await req('POST', '/ai/projects', { body: aiBody });
+  assert.strictEqual(missing.status, 503);
+  assert.match((await missing.json()).error, /AI 未配置/);
+
+  const empty = await req('POST', '/ai/projects', { body: JSON.stringify({ messages: [] }) });
+  assert.strictEqual(empty.status, 400);
+
+  const noAuth = await req('POST', '/ai/projects', { token: null, body: aiBody });
+  assert.strictEqual(noAuth.status, 401);
+});
+
+// 只替换上游响应。保留真实 HTTP、鉴权、消息清洗和整批校验。
+async function askFakeModel(actions) {
+  let calls = 0;
+  const mock = createBridge({
+    file, projectFile, token: TOKEN, env: {},
+    aiClient: async (request) => {
+      calls += 1;
+      assert.deepStrictEqual(request.messages, messages);
+      assert.deepStrictEqual(request.snapshot, snapshot);
+      return { reply: '模型回复', actions };
+    }
+  });
+  await new Promise((resolve) => mock.listen(0, '127.0.0.1', resolve));
+  try {
+    const origin = `http://127.0.0.1:${mock.address().port}`;
+    const res = await req('POST', '/ai/projects', { origin, body: aiBody });
+    assert.strictEqual(calls, 1);
+    return { status: res.status, data: await res.json() };
+  } finally {
+    await new Promise((resolve) => mock.close(resolve));
+  }
+}
+
+test('AI 查询、正常提案和数量上限均按原顺序返回，不写项目文件', async () => {
+  const before = await (await req('GET', '/projects')).json();
+  const actions = [
+    create,
+    { type: 'milestone.update', milestoneId: 'm1', patch: { status: 'done' } },
+    { type: 'log.add', projectId: 'p1', text: '已验收' }
+  ];
+  for (const batch of [[], actions, Array(MAX_ACTIONS).fill(create)]) {
+    const { status, data } = await askFakeModel(batch);
+    assert.strictEqual(status, 200);
+    assert.deepStrictEqual(data, { reply: '模型回复', actions: batch });
+  }
+  assert.deepStrictEqual(await (await req('GET', '/projects')).json(), before);
+});
+
+test('AI 混入未知动作、无效结构、保留字段或快照外 ID，整批拒绝且不返回部分提案', async () => {
+  for (const bad of [
+    { type: 'unknown' },
+    { type: 'project.create', draft: {} },
+    { type: 'project.update', projectId: 'p1', patch: { name: '改名', deleted: true } },
+    { type: 'project.delete', projectId: 'outside' },
+    { type: 'milestone.delete', milestoneId: 'outside' },
+    { type: 'progress.set', projectId: 'p1', progress: 101 }
+  ]) {
+    const { status, data } = await askFakeModel([create, bad]);
+    assert.strictEqual(status, 502, JSON.stringify(bad));
+    assert.match(data.error, /整批/);
+    assert.strictEqual(data.actions, undefined);
+  }
+});
+
+test('AI 动作超量或不是数组时拒绝整批，不截断、不转为空提案', async () => {
+  for (const actions of [Array(MAX_ACTIONS + 1).fill(create), null]) {
+    const { status, data } = await askFakeModel(actions);
+    assert.strictEqual(status, 502);
+    assert.strictEqual(data.actions, undefined);
+    assert.ok(data.error);
+  }
 });

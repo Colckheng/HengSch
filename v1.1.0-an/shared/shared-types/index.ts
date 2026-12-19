@@ -62,6 +62,152 @@ export interface Group extends SyncedMeta {
   createdAt: number;
 }
 
+/* ---------------- 项目进度（独立 projects.json，不进入 sync.json） ---------------- */
+
+export type ProjectStatus = 'planned' | 'active' | 'paused' | 'blocked' | 'done' | 'archived';
+
+export type ProjectProgressMode = 'manual' | 'auto';
+
+export type ProjectMilestoneStatus = 'todo' | 'doing' | 'done' | 'skipped';
+
+export type ProjectLogKind = 'note' | 'decision' | 'blocker' | 'ai';
+
+export type ProjectLogSource = 'user' | 'ai';
+
+/** AI 对项目的一段可追溯判断；与人工字段隔离，避免互相覆盖 */
+export interface ProjectAiSummary {
+  summary?: string;
+  nextAction?: string;
+  risk?: string;
+  updatedAt: number;
+  model?: string;
+  confidence?: number;
+  basisLogIds?: string[];
+}
+
+export interface Project extends SyncedMeta {
+  id: string;
+  name: string;
+  summary?: string;
+  color?: string;
+  status: ProjectStatus;
+  createdAt: number;
+  /** 0-100；progressMode=auto 时由里程碑推导并回写 */
+  progress: number;
+  progressMode: ProjectProgressMode;
+  order: number;
+  tags?: string[];
+  startAt?: number;
+  dueAt?: number;
+  archivedAt?: number;
+  ai?: ProjectAiSummary;
+}
+
+export interface ProjectMilestone extends SyncedMeta {
+  id: string;
+  projectId: string;
+  title: string;
+  status: ProjectMilestoneStatus;
+  createdAt: number;
+  dueAt?: number;
+  doneAt?: number;
+  order: number;
+  /** 自动进度权重，缺省 1 */
+  weight?: number;
+}
+
+export interface ProjectLog extends SyncedMeta {
+  id: string;
+  projectId: string;
+  createdAt: number;
+  /** 事件发生时间，不是记录创建时间 */
+  at: number;
+  text: string;
+  kind?: ProjectLogKind;
+  source?: ProjectLogSource;
+  aiProposalId?: string;
+}
+
+/** projects.json 的全量载荷 */
+export interface ProjectPayload {
+  projects: Project[];
+  milestones: ProjectMilestone[];
+  logs: ProjectLog[];
+}
+
+export interface ProjectFile {
+  version: 1;
+  projects: Project[];
+  milestones: ProjectMilestone[];
+  logs: ProjectLog[];
+  writer?: { deviceId: string; at: number };
+}
+
+/** 项目 AI 接口的只读快照，避免模型看到整份原始数组 */
+export interface ProjectAiSnapshot {
+  projects: Array<{
+    id: string;
+    name: string;
+    status: ProjectStatus;
+    progress: number;
+    progressMode: ProjectProgressMode;
+    summary?: string;
+    dueAt?: number;
+    milestones: Array<{ id: string; title: string; status: ProjectMilestoneStatus; dueAt?: number; weight?: number }>;
+    recentLogs: Array<{ id: string; at: number; text: string; kind?: ProjectLogKind }>;
+  }>;
+}
+
+/* ---------------- 项目 AI 动作契约（HTTP 接口与桌面 AI 可共用） ---------------- */
+
+export interface AiProjectCreateDraft {
+  name: string;
+  summary?: string;
+  color?: string;
+  status?: ProjectStatus;
+  progressMode?: ProjectProgressMode;
+  tags?: string[];
+  dueAt?: number;
+}
+
+export interface AiProjectUpdatePatch {
+  name?: string;
+  summary?: string;
+  color?: string;
+  status?: ProjectStatus;
+  progressMode?: ProjectProgressMode;
+  tags?: string[];
+  dueAt?: number;
+  ai?: ProjectAiSummary;
+}
+
+export type AiProjectAction =
+  | { type: 'project.create'; draft: AiProjectCreateDraft }
+  | { type: 'project.update'; projectId: string; patch: AiProjectUpdatePatch }
+  | { type: 'project.delete'; projectId: string }
+  | {
+      type: 'milestone.add';
+      projectId: string;
+      title: string;
+      status?: ProjectMilestoneStatus;
+      dueAt?: number;
+      weight?: number;
+    }
+  | {
+      type: 'milestone.update';
+      milestoneId: string;
+      patch: Partial<Pick<ProjectMilestone, 'title' | 'status' | 'dueAt' | 'weight' | 'order'>>;
+    }
+  | { type: 'milestone.delete'; milestoneId: string }
+  | { type: 'log.add'; projectId: string; text: string; kind?: ProjectLogKind }
+  | { type: 'progress.set'; projectId: string; progress: number; note?: string };
+
+export interface AiProjectApplyResult {
+  applied: number;
+  etag: string;
+  state: ProjectPayload;
+}
+
 export interface TodoItem extends SyncedMeta {
   id: string;
   title: string;

@@ -3,13 +3,14 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { checkAuth } = require('./auth');
+const { callModel } = require('./ai-projects');
 
 const MAX_BODY = 8 * 1024 * 1024;
 
 // Web 端（浏览器）跨域访问需要 CORS；token 走 Authorization 头，PUT 会触发 OPTIONS 预检
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, PUT, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, PUT, POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Authorization, Content-Type',
   'Access-Control-Max-Age': '86400'
 };
@@ -45,9 +46,17 @@ function sendJson(res, status, obj) {
   res.end(body);
 }
 
-function createBridge({ file, token, maxBody = MAX_BODY }) {
+function createBridge({
+  file,
+  projectFile = path.join(path.dirname(file), 'projects.json'),
+  token,
+  maxBody = MAX_BODY,
+  env = process.env,
+  aiClient
+}) {
   // 写串行化：check+write 必须原子成对，防止并发 PUT 双双通过 etag 检查
   let writeChain = Promise.resolve();
+  let projectWriteChain = Promise.resolve();
   let tmpSeq = 0;
 
   function readState() {
@@ -60,11 +69,11 @@ function createBridge({ file, token, maxBody = MAX_BODY }) {
     );
   }
 
-  function atomicWrite(content) {
-    const tmp = `${file}.tmp.${process.pid}.${tmpSeq++}`;
+  function atomicWrite(target, content) {
+    const tmp = `${target}.tmp.${process.pid}.${tmpSeq++}`;
     return fs.promises
       .writeFile(tmp, content, { mode: 0o600, flag: 'wx' })
-      .then(() => fs.promises.rename(tmp, file))
+      .then(() => fs.promises.rename(tmp, target))
       .catch(async (err) => {
         await fs.promises.unlink(tmp).catch(() => {});
         throw err;
@@ -112,7 +121,7 @@ function createBridge({ file, token, maxBody = MAX_BODY }) {
         if (current.etag !== null && current.etag !== expected) {
           return { status: 409, payload: { etag: current.etag } };
         }
-        await atomicWrite(body);
+        await atomicWrite(file, body);
         return { status: 200, payload: { etag: etagOf(body) } };
       });
       writeChain = task.catch(() => {});
@@ -127,6 +136,103 @@ function createBridge({ file, token, maxBody = MAX_BODY }) {
     });
 
     req.on('error', () => {});
+  }
+
+  function readStateOf(target) {
+    return fs.promises.readFile(target).then(
+      (buf) => ({ etag: etagOf(buf), state: buf.toString('utf8') }),
+      (err) => {
+        if (err.code === 'ENOENT') return { etag: null, state: null };
+        throw err;
+      }
+    );
+  }
+
+  function readBody(req, res, done) {
+    const chunks = [];
+    let size = 0;
+    let aborted = false;
+    req.on('data', (chunk) => {
+      if (aborted) return;
+      size += chunk.length;
+      if (size > maxBody) {
+        aborted = true;
+        sendJson(res, 413, { error: 'body too large' });
+        res.on('finish', () => req.destroy());
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      if (aborted) return;
+      done(Buffer.concat(chunks).toString('utf8'));
+    });
+    req.on('error', () => {});
+  }
+
+  function putProjects(req, res, url) {
+    readBody(req, res, (text) => {
+      let parsed;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        sendJson(res, 400, { error: 'body must be valid JSON' });
+        return;
+      }
+      if (!parsed || !Array.isArray(parsed.projects) || !Array.isArray(parsed.milestones) || !Array.isArray(parsed.logs)) {
+        sendJson(res, 400, { error: 'body must be a project payload ({ projects, milestones, logs })' });
+        return;
+      }
+      const expected = url.searchParams.get('etag');
+      const task = projectWriteChain.then(async () => {
+        const current = await readStateOf(projectFile);
+        if (current.etag !== null && current.etag !== expected) {
+          return { status: 409, payload: { etag: current.etag } };
+        }
+        const body = Buffer.from(JSON.stringify(parsed), 'utf8');
+        await atomicWrite(projectFile, body);
+        return { status: 200, payload: { etag: etagOf(body) } };
+      });
+      projectWriteChain = task.catch(() => {});
+      task.then(
+        ({ status, payload }) => sendJson(res, status, payload),
+        (err) => {
+          console.error('[bridge] project write failed:', err);
+          sendJson(res, 500, { error: 'write failed' });
+        }
+      );
+    });
+  }
+
+  function postAiProjects(req, res) {
+    readBody(req, res, (text) => {
+      let parsed;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        sendJson(res, 400, { error: 'body must be valid JSON' });
+        return;
+      }
+      const messages = Array.isArray(parsed?.messages) ? parsed.messages : null;
+      if (!messages || messages.length === 0) {
+        sendJson(res, 400, { error: 'messages 必须是非空数组' });
+        return;
+      }
+      const clean = messages
+        .slice(-20)
+        .filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
+        .map((m) => ({ role: m.role, content: m.content.slice(0, 8000) }));
+      if (!clean.length) {
+        sendJson(res, 400, { error: 'messages 中没有有效内容' });
+        return;
+      }
+      callModel({ messages: clean, snapshot: parsed?.snapshot, env }, aiClient)
+        .then((result) => sendJson(res, 200, result))
+        .catch((error) => {
+          console.error('[bridge] ai failed:', error);
+          sendJson(res, error.status || 500, { error: error.message || 'AI 请求失败' });
+        });
+    });
   }
 
   const server = http.createServer((req, res) => {
@@ -153,6 +259,42 @@ function createBridge({ file, token, maxBody = MAX_BODY }) {
 
     if (url.pathname === '/health' && req.method === 'GET') {
       sendJson(res, 200, { ok: true });
+      return;
+    }
+
+    if (url.pathname === '/projects') {
+      if (!checkAuth(req, token)) {
+        sendJson(res, 401, { error: 'unauthorized' });
+        return;
+      }
+      if (req.method === 'GET') {
+        readStateOf(projectFile).then(
+          (state) => sendJson(res, 200, state),
+          (err) => {
+            console.error('[bridge] project read failed:', err);
+            sendJson(res, 500, { error: 'read failed' });
+          }
+        );
+        return;
+      }
+      if (req.method === 'PUT') {
+        putProjects(req, res, url);
+        return;
+      }
+      sendJson(res, 405, { error: 'method not allowed' });
+      return;
+    }
+
+    if (url.pathname === '/ai/projects') {
+      if (!checkAuth(req, token)) {
+        sendJson(res, 401, { error: 'unauthorized' });
+        return;
+      }
+      if (req.method === 'POST') {
+        postAiProjects(req, res);
+        return;
+      }
+      sendJson(res, 405, { error: 'method not allowed' });
       return;
     }
 
@@ -191,6 +333,7 @@ function createBridge({ file, token, maxBody = MAX_BODY }) {
 if (require.main === module) {
   const env = loadEnv(__dirname + '/..');
   const file = env.SYNC_FILE;
+  const projectFile = env.PROJECT_FILE || path.join(path.dirname(file || '.'), 'projects.json');
   const token = env.SYNC_TOKEN;
   const port = parseInt(env.SYNC_PORT || '8642', 10);
 
@@ -200,7 +343,8 @@ if (require.main === module) {
   }
 
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const server = createBridge({ file, token });
+  fs.mkdirSync(path.dirname(projectFile), { recursive: true });
+  const server = createBridge({ file, projectFile, token, env });
   server.listen(port, '0.0.0.0', () => {
     console.log(`[bridge] listening on 0.0.0.0:${port} file=${file}`);
   });

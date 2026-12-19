@@ -131,3 +131,31 @@ export function IconTrash({ size = 16 }: IconProps): JSX.Element {
     </svg>
   );
 }
+
+export function IconProjects({ size = 16 }: IconProps): JSX.Element {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="butt"
+      strokeLinejoin="miter"
+      aria-hidden
+    >
+      <path d="M4.5 6.5h6l1.5 2h7.5v10h-15z" />
+      <path d="M4.5 11.5h15" />
+    </svg>
+  );
+}
+
+export function IconSpark({ size = 16 }: IconProps): JSX.Element {
+  return (
+    <svg {...base(size)}>
+      <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z" />
+      <path d="M18 16l.8 2.2L21 19l-2.2.8L18 22l-.8-2.2L15 19l2.2-.8L18 16z" />
+    </svg>
+  );
+}

@@ -157,6 +157,925 @@ button {
   min-height: 0;
 }
 
+/* ---------------- top-level sections ---------------- */
+
+.section-nav {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: stretch;
+  padding: 0 var(--s2);
+  border-bottom: 1px solid var(--ink);
+  background: var(--paper);
+}
+
+.section-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 11px 18px 10px;
+  border: none;
+  background: transparent;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.section-tab:hover {
+  color: var(--ink);
+  background: var(--paper-2);
+}
+
+.section-tab.active {
+  color: var(--paper);
+  background: var(--ink);
+}
+
+.section-no {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  opacity: 0.65;
+}
+
+.section-cn {
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  opacity: 0.75;
+}
+
+.section-count {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  margin-left: 2px;
+  padding: 1px 4px;
+  border: 1px solid currentColor;
+  line-height: 1.2;
+}
+
+/* 只让新内容入场。导航、页脚和正在计数的里程表保持原位。 */
+@keyframes project-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .todo-container {
+    animation: project-enter 0.16s var(--ease);
+  }
+
+  :is(.project-card, .milestone-row, .log-row)[data-inserted],
+  .ai-msg,
+  .ai-proposal,
+  .ai-error {
+    animation: project-enter 0.18s var(--ease);
+  }
+}
+
+.footer-project-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.foot-ai {
+  width: 34px;
+  height: 34px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.foot-ai:hover,
+.foot-ai.on {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+/* ---------------- project board ---------------- */
+
+.project-board-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--s3);
+}
+
+.project-section {
+  margin-bottom: var(--s4);
+}
+
+.project-section:last-of-type {
+  margin-bottom: var(--s2);
+}
+
+.project-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-bottom: 8px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.project-section-head b {
+  font-family: var(--font-mono);
+  color: var(--ink);
+}
+
+.project-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+}
+
+.project-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 178px;
+  padding: 16px 16px 12px;
+  background: var(--paper);
+  border: 1px solid var(--hairline-strong);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.18s ease;
+}
+
+.project-card:has(.project-open:focus-visible),
+.project-card:active {
+  border-color: var(--ink);
+  background: var(--paper-2);
+}
+
+.project-open {
+  font: inherit;
+  text-align: left;
+  letter-spacing: inherit;
+  overflow-wrap: anywhere;
+  color: inherit;
+  background: transparent;
+  border: 0;
+}
+
+/* 详情主按钮覆盖卡片，编辑与删除保留各自独立的点击和键盘区域。 */
+.project-open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.project-open:focus-visible {
+  outline: none;
+}
+
+.project-open:focus-visible::after {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .project-card:hover {
+    border-color: var(--ink);
+    background: var(--paper-2);
+    box-shadow: 5px 5px 0 rgba(10, 10, 10, 0.12);
+  }
+}
+
+.project-card.status-done,
+.project-card.status-archived {
+  opacity: 0.68;
+}
+
+.project-card-top,
+.project-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.project-status {
+  display: inline-block;
+  padding: 2px 7px;
+  border: 1px solid currentColor;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--ink-2);
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.project-status.status-active {
+  color: var(--signal);
+}
+
+.project-status.status-blocked {
+  color: var(--signal);
+  background: rgba(208, 47, 38, 0.08);
+}
+
+.project-status.status-done {
+  color: var(--ink);
+}
+
+.project-due {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  white-space: nowrap;
+}
+
+.project-card-title {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.project-card-summary {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-2);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.project-progress-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+}
+
+.project-progress-track {
+  flex: 1;
+  /* scaleX 创建的绘制层不要截走卡片按钮的点击。 */
+  pointer-events: none;
+  height: 5px;
+  background: var(--hairline);
+  overflow: hidden;
+}
+
+.project-progress-track span {
+  display: block;
+  height: 100%;
+  background: var(--signal);
+  transform-origin: left center;
+  transition: transform 0.22s var(--ease);
+}
+
+.project-progress-line b {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink);
+  min-width: 34px;
+  text-align: right;
+}
+
+.project-card-foot .project-card-actions {
+  position: relative;
+  display: inline-flex;
+  gap: 2px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+.project-card:hover .project-card-actions,
+.project-card:focus-within .project-card-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.project-card-actions .todo-action-button::after {
+  inset-inline: -1px;
+}
+
+@media (max-width: 640px), (hover: none), (any-pointer: coarse) {
+  .project-card-foot .project-card-actions {
+    opacity: 1;
+    pointer-events: auto;
+    gap: 6px;
+  }
+
+  .project-card-actions .todo-action-button {
+    width: 38px;
+    height: 34px;
+  }
+
+  .project-card-actions .todo-action-button::after {
+    inset: -5px -3px;
+  }
+}
+
+.project-empty {
+  padding: var(--s8) var(--s3);
+  text-align: center;
+}
+
+.project-empty p:first-child {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.project-empty p:nth-child(2) {
+  margin: 8px 0 20px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.project-add-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: 1px dashed var(--hairline-strong);
+  background: transparent;
+  color: var(--ink-2);
+  padding: 10px 14px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.project-add-inline:hover {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+/* ---------------- project detail ---------------- */
+
+.modal-content.project-detail {
+  width: 560px;
+}
+
+.modal-content:is(.project-form, .project-detail) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+:is(.project-form, .project-detail) > .modal-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding: var(--s2);
+}
+
+:is(.project-form, .project-detail) > .modal-footer {
+  border-top: 1px solid var(--hairline);
+  padding-block: 12px;
+}
+
+.project-form .form-group:last-child {
+  margin-bottom: 0;
+}
+
+.project-detail .button-danger {
+  margin-right: auto;
+}
+
+.project-detail-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: var(--s2);
+  padding-bottom: var(--s2);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.project-detail-title {
+  margin-top: 8px;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.project-detail-head .project-card-top {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 6px 12px;
+}
+
+.project-detail-summary {
+  grid-column: 1 / -1;
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink-2);
+  white-space: pre-wrap;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+.project-detail-progress {
+  display: flex;
+  align-items: baseline;
+  color: var(--signal);
+  flex: 0 0 auto;
+}
+
+.project-detail-progress .odo {
+  min-width: 3ch;
+  justify-content: flex-end;
+  font-size: 42px;
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.project-detail-progress .progress-unit {
+  font-size: 13px;
+  font-weight: 700;
+  margin-left: 2px;
+}
+
+.project-detail-controls {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--s2);
+  flex-wrap: wrap;
+  padding: var(--s2) 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.project-detail-controls label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.project-detail-controls select,
+.project-detail-controls input {
+  font-family: var(--font);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--hairline-strong);
+  padding: 6px 8px;
+}
+
+.progress-input {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.progress-input input {
+  width: 64px;
+}
+
+.progress-auto {
+  color: var(--ink-2);
+  background: none;
+  border: 0;
+  font-weight: 600;
+  font-size: 12px;
+  padding-block: 8px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.progress-auto:hover {
+  color: var(--ink);
+}
+
+.project-detail-section {
+  padding-top: var(--s2);
+}
+
+.project-detail-section h4 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  margin-bottom: 8px;
+}
+
+.project-detail-section h4 b {
+  font-family: var(--font-mono);
+  color: var(--ink);
+}
+
+.milestone-list,
+.log-list {
+  border-top: 1px solid var(--hairline);
+}
+
+.milestone-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.milestone-row select {
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid var(--hairline-strong);
+  background: var(--paper);
+  color: var(--ink);
+  padding: 4px 6px;
+}
+
+.milestone-row.status-done .milestone-title {
+  color: var(--ink-3);
+  text-decoration: line-through;
+}
+
+.milestone-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  transition: color 0.15s ease;
+}
+
+.inline-add {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.inline-add input,
+.log-form input {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font);
+  font-size: 12.5px;
+  border: 1px solid var(--hairline-strong);
+  background: var(--paper);
+  color: var(--ink);
+  padding: 7px 9px;
+}
+
+.inline-add button {
+  width: 34px;
+  border: 1px solid var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.log-form {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.log-form select {
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid var(--hairline-strong);
+  background: var(--paper);
+  padding: 4px 6px;
+}
+
+.log-form button {
+  border: 1px solid var(--ink);
+  background: transparent;
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  padding: 0 12px;
+}
+
+.log-form button:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.log-row {
+  display: grid;
+  grid-template-columns: 78px 46px 1fr;
+  gap: 8px;
+  align-items: baseline;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.log-time {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--ink-3);
+}
+
+.log-kind {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.log-row.kind-blocker .log-kind {
+  color: var(--signal);
+}
+
+.log-row p {
+  font-size: 12.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.project-empty-line {
+  padding: 10px 0;
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+/* ---------------- project AI panel ---------------- */
+
+.project-ai {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 48px;
+  width: 340px;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  border-left: 1px solid var(--ink);
+  box-shadow: -10px 0 30px rgba(10, 10, 10, 0.08);
+  z-index: 20;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.project-ai.is-open {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .project-ai {
+    transform: translateX(8px);
+    transition: transform 0.14s ease-in, opacity 0.14s ease-in, visibility 0s linear 0.14s;
+  }
+
+  .project-ai.is-open {
+    transform: translateX(0);
+    transition: transform 0.2s var(--ease), opacity 0.16s ease;
+  }
+}
+
+.project-ai-head {
+  flex: 0 0 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.project-ai-head span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.project-ai-head button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.project-ai-head button,
+.project-ai-form button,
+.inline-add button,
+.log-form button {
+  transition: color 0.15s ease, background-color 0.15s ease, opacity 0.12s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .project-ai-head button:hover,
+  .project-ai-form button:enabled:hover,
+  .inline-add button:hover {
+    background: var(--signal);
+    color: var(--paper);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.section-tab, .foot-ai, .project-add-inline, .project-ai-head button, .inline-add button,
+    .log-form button, .project-ai-form button):enabled:active {
+    transform: translateY(1px);
+  }
+}
+
+.project-ai-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.project-ai-hint {
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--ink-2);
+  border-left: 2px solid var(--signal);
+  padding-left: 10px;
+}
+
+.ai-msg {
+  font-size: 12.5px;
+  line-height: 1.6;
+  padding: 9px 11px;
+  max-width: 92%;
+  overflow-wrap: anywhere;
+  flex-shrink: 0;
+}
+
+.ai-thinking::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 8px;
+  vertical-align: 2px;
+  background: var(--signal);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ai-thinking::before {
+    animation: ai-wait 0.75s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes ai-wait {
+  to { opacity: 0.32; }
+}
+
+.ai-msg.user {
+  align-self: flex-end;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.ai-msg.assistant {
+  align-self: flex-start;
+  background: var(--paper-2);
+  border: 1px solid var(--hairline);
+}
+
+.ai-error {
+  overflow-wrap: anywhere;
+  font-size: 11.5px;
+  color: var(--signal);
+  font-weight: 600;
+}
+
+.ai-proposal {
+  flex: none;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--ink);
+  padding: 12px;
+  font-size: 12px;
+}
+
+.ai-proposal > p {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.ai-proposal > p b {
+  font-family: var(--font-mono);
+  color: var(--signal);
+}
+
+.ai-proposal ol {
+  margin: 8px 0 12px;
+  padding: 0;
+  list-style: none;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.ai-proposal li {
+  border-top: 1px solid var(--hairline);
+  padding: 10px 0;
+  line-height: 1.55;
+}
+
+.ai-proposal li strong {
+  margin-right: 8px;
+}
+
+.ai-destructive {
+  color: var(--signal);
+}
+
+.ai-proposal li p {
+  margin-top: 3px;
+  color: var(--ink-2);
+  white-space: pre-wrap;
+}
+
+.ai-proposal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.project-ai-form {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 6px;
+  padding: 10px;
+  border-top: 1px solid var(--hairline);
+}
+
+.project-ai-form input {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font);
+  font-size: 12.5px;
+  border: 1px solid var(--hairline-strong);
+  background: var(--paper);
+  color: var(--ink);
+  padding: 8px 9px;
+}
+
+.project-ai-form button {
+  border: 1px solid var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  padding: 0 12px;
+}
+
+.project-ai-form button:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
 /* ---------------- swiss header : giant count ---------------- */
 
 .swiss-head {
@@ -1704,6 +2623,13 @@ dialog.confirm-overlay::backdrop {
 
 /* ---------------- mobile / tablet responsive ---------------- */
 
+@media (min-width: 641px) and (max-width: 760px) {
+  .page-footer:has(.footer-project-actions) .foot-sync {
+    position: static;
+    transform: none;
+  }
+}
+
 @media (max-width: 640px) {
 
   .window-controls {
@@ -1742,6 +2668,84 @@ dialog.confirm-overlay::backdrop {
 
   .group-filter {
     padding: 0 8px;
+  }
+
+  .section-nav {
+    padding: 0 4px;
+  }
+
+  .section-tab {
+    padding: 10px 12px 9px;
+    font-size: 10.5px;
+    letter-spacing: 0.1em;
+  }
+
+  .section-cn {
+    display: none;
+  }
+
+  .project-board-wrap {
+    padding: 14px 12px;
+  }
+
+  .project-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .project-card {
+    min-height: 156px;
+  }
+
+  .modal-content:is(.project-detail, .project-form) {
+    width: calc(100vw - 24px);
+    max-width: calc(100vw - 24px);
+  }
+
+  .project-detail :is(input, select),
+  .project-ai-form input {
+    font-size: 16px;
+  }
+
+  .project-detail .modal-footer .button {
+    padding-inline: 14px;
+  }
+
+  .project-detail .progress-input input {
+    width: 74px;
+  }
+
+  .project-detail-progress .odo {
+    font-size: 36px;
+  }
+
+  .project-detail-head {
+    column-gap: 8px;
+  }
+
+  .project-detail-controls {
+    gap: 10px;
+  }
+
+  .log-row {
+    grid-template-columns: 64px 1fr;
+  }
+
+  .log-kind {
+    display: none;
+  }
+
+  .project-ai {
+    width: 100%;
+    bottom: 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding-top: env(safe-area-inset-top, 0px);
+    border-left: 0;
+  }
+
+  .project-ai-head button,
+  .footer-project-actions .foot-ai {
+    width: 44px;
+    height: 44px;
   }
 
   .group-filter-item {
@@ -1799,6 +2803,9 @@ dialog.confirm-overlay::backdrop {
     font-size: 10.5px;
     letter-spacing: 0.1em;
     padding: 6px 4px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .footer-add {
@@ -1850,6 +2857,15 @@ dialog.confirm-overlay::backdrop {
 }
 
 @media (max-width: 380px) {
+  .page-footer:has(.footer-project-actions) .foot-sync {
+    font-size: 10px;
+    letter-spacing: 0.02em;
+    padding-inline: 0;
+  }
+
+  .footer-project-actions .footer-add {
+    padding-inline: 10px;
+  }
 
   .odo {
     font-size: 38px;
@@ -1862,11 +2878,32 @@ dialog.confirm-overlay::backdrop {
   .group-filter-item .tab-cn {
     display: none;
   }
+
+  .section-count {
+    display: none;
+  }
+}
+
+@media (max-height: 480px) {
+  .modal-content:is(.project-form, .project-detail) {
+    max-height: calc(100dvh - 20px);
+  }
+
+  :is(.project-form, .project-detail) > :is(.modal-header, .modal-footer) {
+    padding-block: 5px;
+  }
 }
 
 /* ---------------- reduced motion ---------------- */
 
 @media (prefers-reduced-motion: reduce) {
+
+  /* 子元素继承的 visibility 也要立即生效，否则展开同一帧无法聚焦。 */
+  .project-ai,
+  .project-ai * {
+    transition: none !important;
+    animation: none !important;
+  }
 
   *,
   *::before,
@@ -1874,5 +2911,7 @@ dialog.confirm-overlay::backdrop {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    transition-delay: 0s !important;
   }
 }

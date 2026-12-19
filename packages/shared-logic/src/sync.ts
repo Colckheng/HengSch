@@ -59,7 +59,7 @@ function sanitize<T extends Identified>(list: T[]): T[] {
   );
 }
 
-function mergeCollection<T extends Identified>(locals: T[], remotes: T[], now: number): T[] {
+export function mergeCollection<T extends Identified>(locals: T[], remotes: T[], now: number): T[] {
   const byId = new Map<string, T>();
   for (const record of [...locals, ...remotes]) {
     const prev = byId.get(record.id);

@@ -10,11 +10,13 @@
 | GET | `/sync` | Bearer | `{"etag": "sha1前12位" \| null, "state": "字符串" \| null}` |
 | PUT | `/sync?etag=<当前etag>` | Bearer | body 为完整文件文本；etag 匹配（或文件不存在且 etag 为空）→ 原子写，200 `{"etag":新值}`；不匹配 → 409 `{"etag":当前值}`，客户端需重读重合后重试 |
 | OPTIONS | 任意 | 无 | 204 + CORS 头（浏览器预检） |
+| GET / PUT | `/projects` | Bearer | 复用 etag 读写协议，使用独立项目文件，详见[同步协议](../../docs/sync.md) |
+| POST | `/ai/projects` | Bearer | 返回项目建议与待确认动作，未配置模型密钥时返回 503，非法动作整批拒绝 |
 
 其它：token 缺失/错误 → 401；body >8MB → 413；未知路径 → 404；方法不对 → 405。
 etag 校验含**空 etag 也会 409**（文件已存在时；防止客户端误判"无档"导致无条件覆盖）。
 
-CORS 头（所有响应携带）：`Access-Control-Allow-Origin: *`、Methods `GET, PUT, OPTIONS`、Headers `Authorization, Content-Type`、`Max-Age 86400`。
+CORS 允许 `GET, PUT, POST, OPTIONS`，请求头允许 `Authorization, Content-Type`，预检缓存 86400 秒。
 
 鉴权实现：`Authorization: Bearer <token>`，sha256 后 `timingSafeEqual` 常数时间比较；token 配置 <8 字符拒绝启动。
 
@@ -49,12 +51,12 @@ ufw allow 8642/tcp && ufw reload          # 主机防火墙
 bash scripts/probe.sh http://<SERVER_IP>:8642 <SYNC_TOKEN>   # 9 项全绿
 ```
 
-> 配置键以 `.env.example` 为准：`SYNC_PORT` / `SYNC_FILE` / `SYNC_TOKEN`（`process.env` 优先于 .env）。
+> 配置见 `.env.example`。`PROJECT_FILE` 默认在 `SYNC_FILE` 同目录下，文件名为 `projects.json`。项目 AI 可选配 `AI_BASE_URL`、`AI_MODEL`、`AI_API_KEY` 和 `AI_TIMEOUT_MS`，密钥仅留在服务端。原部署探针只覆盖待办协议。
 
 ## 测试
 
 ```bash
-npm test          # node --test，13 项：鉴权、etag/409、原子写、并发 PUT、回读、CORS（OPTIONS/ACAO）、413/400/404/405
+npm test          # node --test，覆盖待办、独立项目文件和模拟 AI 接口
 ```
 
 ## 客户端配对
@@ -82,6 +84,7 @@ App 底部状态条（`SYNC OFF — 未配置`）→「同步设置」→ 同上
 ```
 src/server.js         # HTTP 服务（createBridge 可注入 file/token/maxBody 测试）
 src/auth.js           # Bearer 常数时间鉴权
+src/ai-projects.js    # 项目 AI 提案生成与整批检查
 test/server.test.js   # node --test 单测
 scripts/probe.sh      # 部署验收探针（9 项）
 deploy/sync-bridge.service  # systemd 单元（syncuser、EnvironmentFile、ReadWritePaths）

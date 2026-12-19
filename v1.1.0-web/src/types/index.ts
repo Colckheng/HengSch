@@ -6,5 +6,19 @@ export type {
   RecurringTodo,
   Todo,
   SyncedMeta,
-  MonitorConfig
+  MonitorConfig,
+  Project,
+  ProjectStatus,
+  ProjectProgressMode,
+  ProjectMilestone,
+  ProjectMilestoneStatus,
+  ProjectLog,
+  ProjectLogKind,
+  ProjectPayload,
+  ProjectFile,
+  ProjectAiSummary,
+  ProjectAiSnapshot,
+  AiProjectAction,
+  AiProjectCreateDraft,
+  AiProjectUpdatePatch
 } from '@hengsch/shared-types';

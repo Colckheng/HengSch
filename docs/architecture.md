@@ -56,15 +56,19 @@ HengSch/
 | `Group` | `id` `name` `color` `createdAt` |
 | `SyncedMeta` | `updatedAt` `deviceId` `deleted` —— 同步元数据 |
 | `SyncState` | `OFF \| SYNCING \| SYNCED \| OFFLINE \| AUTH ERROR \| REMOTE ERROR` |
-| `SyncPayload` | `{ todos, groups }` |
+| `SyncPayload` | `{ todos, groups }`（待办协议，保持不变） |
+| `Project` / `ProjectMilestone` / `ProjectLog` | 项目进度三集合，独立 `projects.json`；各自带 `SyncedMeta` |
+| `ProjectPayload` / `ProjectFile` | 项目同步载荷与文件格式 |
+| `AiProjectAction` | 项目 AI 动作白名单（create/update/delete/milestone/log/progress） |
 
 ### `@hengsch/shared-logic` (`packages/shared-logic/src/`)
 
 | 模块 | 核心导出 | 单测覆盖 |
 |---|---|---|
 | `todo-utils.ts` | `calculateNextDueDate`, `advanceRecurringTodo`, `toggleTodoStatus`, `sortTodosByStatus`, `filterTodosByGroup`, `generateTodoId/GroupId` | ✅ |
-| `sync.ts` | `normalizeSynced`, `pickWinner` (LWW), `mergeSyncStates`, `parseSyncFile`, `TOMBSTONE_TTL_MS=30d` | ✅ 29项 |
+| `sync.ts` | `normalizeSynced`, `pickWinner` (LWW), `mergeSyncStates`, `parseSyncFile`, `mergeCollection`, `TOMBSTONE_TTL_MS=30d` | ✅ 29项 |
 | `monitor.ts` | 进程监测进度、退出沿检测、询问裁决 | ✅ |
+| `project.ts` | `mergeProjectStates`, `deriveProgress`, `refreshAutoProgress`, `applyProjectActions`, `buildProjectSnapshot` | ✅ 15项 |
 
 > 输出：ESM (`module: dist/index.js`)，兼容 Vite/Rollup 命名导出
 
@@ -210,13 +214,13 @@ Swiss UI 组件 + Context + 原生 HTML5 拖拽排序 + `WindowControls` 无边�
 
 | 层 | 命令 | 覆盖 |
 |---|---|---|
-| shared-logic | `npm test` (vitest) | LWW、墓碑、孤儿改绑、排序收敛、monitor (144 项) |
-| sync-bridge | `cd services/sync-bridge && npm test` | 鉴权、etag/409、原子写、并发 PUT、CORS、413/400/404/405 (13 项) |
+| shared-logic | `npm test` (vitest) | LWW、墓碑、孤儿改绑、排序收敛、监测、项目进度与提案 |
+| sync-bridge | `cd services/sync-bridge && npm test` | 鉴权、etag/409、原子写、并发 PUT、CORS、项目同步、模拟提案与缺少密钥时的降级 |
 | 桌面单测 | `cd v1.0.0 && npm test` | esbuild 打包 7 个测试文件后 `node --test`（92 项） |
 | 桌面 | `npx tsc --noEmit` + `npm run lint` + `npm run build` | 类型 + ESLint 零警告 + 生产构建 |
 | Web | `npx tsc --noEmit` + `npm run build` | 严格类型 + 生产构建 (含 PWA) |
 | 手机 | `npx tsc --noEmit` | 类型 (改 shared 后先 `npm run sync-shared`) |
-| 仓库根 | `npm test` | 249 项 = 桌面 92 + shared 144 + 桥 13，末尾 `check:shared` |
+| 仓库根 | `npm test` | [套件统计](../README.md#测试)，末尾 `check:shared` |
 | 额外验收 | `reminder:integration`(18) / `monitor:recurring`(10) / `ai:acceptance`(62) | 不在 `npm test` 内，需单独跑 |
 
 ---
