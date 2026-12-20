@@ -156,7 +156,7 @@ export function SyncSettingsModal({ isOpen, onClose }: SyncSettingsModalProps): 
           </View>
 
           <Text style={styles.footnote}>
-            同步范围：待办 + 分组。每 60 秒自动同步，回前台立即同步。合并策略为按更新时间的 LWW，删除不会复活。
+            同步范围：待办 + 分组 + 项目。项目使用独立 projects 文件同步，每 60 秒自动同步，回前台立即同步。合并策略为按更新时间的 LWW，删除不会复活。
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>

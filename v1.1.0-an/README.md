@@ -6,6 +6,7 @@ Android / iOS 待办应用：Expo + React Native，Swiss UI，HTTP 云同步。�
 
 - 待办：一次性 / 循环；循环任务点「完成」即推进下一周期并保持待办（提前完成也跨一轮），一次性任务在待办 / 已完成间切换；详情 / 编辑 / 删除、列表内排序（`reorderTodos`）
 - 分组：建 / 改 / 删 / 颜色、分组筛选
+- 项目：独立项目栏目、进度卡、项目详情、里程碑勾选、进展日志；数据使用独立 `projects` 键并通过同步桥 `/projects` 同步
 - 云同步：HTTP 桥（与 Web 端同构状态机），底部状态条 + 设置弹窗，详见 [../docs/sync.md](../docs/sync.md)
 - 本地存储：AsyncStorage（`IStorage` 适配）
 - **到期提醒**：工具栏 `ALR` 打开提醒设置，本机通知开关、权限状态、5 秒测试提醒；新增/编辑待办可选「5 分钟 / 30 分钟 / 1 小时 / 明天 9:00 / 清除」；单次按 `remindAt`，循环按周期预排未来 7 天、最多 50 条
@@ -119,6 +120,7 @@ src/
 │   ├── TodoContext.tsx          # 待办 + 墓碑 + reorderTodos
 │   ├── GroupContext.tsx         # 分组
 │   ├── SyncContext.tsx          # HTTP 同步（与 Web 同构）
+│   ├── ProjectContext.tsx        # 项目本地保存与 /projects 同步
 │   └── ReminderContext.tsx      # 通知重排/回前台/点击定位
 ├── notifications/
 │   └── reminderScheduler.ts     # 权限、渠道、排程、测试通知

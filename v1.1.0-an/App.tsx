@@ -15,6 +15,8 @@ import { SyncStatusFooter } from './src/components/SyncStatusFooter';
 import { SyncSettingsModal } from './src/components/SyncSettingsModal';
 import { ReminderSettingsModal } from './src/components/ReminderSettingsModal';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
+import { ProjectProvider } from './src/context/ProjectContext';
+import { ProjectScreen } from './src/components/ProjectScreen';
 import { syncWidgetSummary } from './src/utils/widgetSummary';
 import type { Todo } from '@hengsch/shared-types';
 
@@ -28,6 +30,7 @@ function pad(n: number): string {
 }
 
 function AppContent(): React.ReactElement {
+  const [section, setSection] = useState<'tasks' | 'projects'>('tasks');
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
@@ -119,6 +122,11 @@ function AppContent(): React.ReactElement {
           </TouchableOpacity>
         </View>
       </View>
+      <View style={styles.sectionTabs}>
+        <TouchableOpacity style={[styles.sectionTab, section === 'tasks' && styles.sectionTabActive]} onPress={() => setSection('tasks')}><Text style={[styles.sectionTabText, section === 'tasks' && styles.sectionTabTextActive]}>待办</Text></TouchableOpacity>
+        <TouchableOpacity style={[styles.sectionTab, section === 'projects' && styles.sectionTabActive]} onPress={() => setSection('projects')}><Text style={[styles.sectionTabText, section === 'projects' && styles.sectionTabTextActive]}>项目</Text></TouchableOpacity>
+      </View>
+      {section === 'projects' ? <ProjectScreen /> : <>
       <View style={styles.statsStrip}>
         <View style={styles.statsLeft}>
           <Text style={styles.statsNumber}>{pad(state.todos.filter((t) => t.status === 'pending').length)}</Text>
@@ -152,6 +160,7 @@ function AppContent(): React.ReactElement {
       <GroupManagerModal isOpen={isGroupOpen} onClose={() => setIsGroupOpen(false)} />
       <SyncSettingsModal isOpen={isSyncOpen} onClose={() => setIsSyncOpen(false)} />
       <ReminderSettingsModal isOpen={isReminderOpen} onClose={() => setIsReminderOpen(false)} />
+      </>}
     </View>
   );
 }
@@ -162,9 +171,11 @@ export default function App(): React.ReactElement {
       <GroupProvider>
         <TodoProvider>
           <SyncProvider>
-            <ReminderProvider>
-              <AppContent />
-            </ReminderProvider>
+            <ProjectProvider>
+              <ReminderProvider>
+                <AppContent />
+              </ReminderProvider>
+            </ProjectProvider>
           </SyncProvider>
         </TodoProvider>
       </GroupProvider>
@@ -225,6 +236,32 @@ const styles = StyleSheet.create({
     paddingBottom: 10,
     borderBottomWidth: 1.5,
     borderBottomColor: '#111111',
+  },
+  sectionTabs: {
+    flexDirection: 'row',
+    borderBottomWidth: 1,
+    borderBottomColor: '#111111',
+    paddingHorizontal: 24,
+  },
+  sectionTab: {
+    paddingVertical: 10,
+    paddingHorizontal: 18,
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    borderColor: 'transparent',
+  },
+  sectionTabActive: {
+    borderColor: '#111111',
+    backgroundColor: '#111111',
+  },
+  sectionTabText: {
+    fontFamily: 'monospace',
+    fontSize: 11,
+    letterSpacing: 1,
+    color: '#111111',
+  },
+  sectionTabTextActive: {
+    color: '#FAFAF7',
   },
   statsLeft: {
     flexDirection: 'row',

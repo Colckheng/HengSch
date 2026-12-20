@@ -38,7 +38,8 @@ fi
 BACK=$(curl -s -H "$AUTH" "$BASE/sync" | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{process.stdout.write(JSON.parse(d).state||"")})')
 if [ "$BACK" = "$STATE" ]; then ok "roundtrip content unchanged"; else bad "roundtrip" "content differs"; fi
 
-C=$(code -X PUT -H "$AUTH" --data-raw tampered "$BASE/sync?etag=deadbeef0000")
+# 使用合法 JSON 测试 etag 冲突，避免结构校验先返回 400。
+C=$(code -X PUT -H "$AUTH" --data-raw "$STATE" "$BASE/sync?etag=deadbeef0000")
 [ "$C" = "409" ] && ok "PUT stale etag 409" || bad "PUT stale etag" "status=$C"
 C=$(code -X DELETE -H "$AUTH" "$BASE/sync")
 [ "$C" = "405" ] && ok "DELETE 405" || bad "DELETE" "status=$C"
