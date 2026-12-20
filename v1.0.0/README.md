@@ -166,6 +166,9 @@ v1.0.0/
 ### 主/渲染 IPC
 窗口控制、存储读写、自启切换、同步（configure / test / status 推送）、监测配置。
 
+### 项目与小SOU
+项目数据使用独立 `projects` 存储键。桌面项目栏目支持左键详情弹窗和右键详情栏。独立小SOU窗口固定为 420×560，不可调整大小，按项目保存会话和草稿，AI 返回的项目动作先进入待确认提案卡，项目被归档或删除时相关提案会立即失效。
+
 ### 贴边缩入（主进程状态机）
 吸附阈值 16px；缩入后窄边 4px；悬停 6px 命中弹出；动画 180ms 多帧 `setBounds`；多显示器取窗口所在 `workArea`；拖动过程抑制缩入。
 
@@ -178,6 +181,7 @@ ssh2 连接 → `ext_openssh_expandPath` 展开 `~/` → 读远端 → `mergeSyn
 2. `npm run lint`（零警告）
 3. 仓库根 `npm test`（本端 92 项 + shared-logic 144 项 + sync-bridge 13 项；shared-logic 覆盖本端复用的合并 / 循环续期 / 监测询问逻辑）
 4. `npm run monitor:recurring`（监测循环任务去重回归 10 项；改动 `monitor-service` / `isProgressStale` / `toggleTodoStatus` 时必跑）
+5. `npm run sou:acceptance`（项目栏目与独立小SOU自动验收 11 项）
 
 ## 已知问题
 

@@ -44,6 +44,7 @@ export function openSouWindow(store: Store, projectId: string): void {
   const bounds = savedBounds(store) ?? centeredBounds();
   souWindow = new BrowserWindow({
     ...bounds,
+    useContentSize: true,
     minWidth: 420,
     maxWidth: 420,
     minHeight: 560,

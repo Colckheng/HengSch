@@ -26,6 +26,7 @@
     "reminder:integration": "electron scripts/reminder-integration.cjs",
     "monitor:recurring": "electron scripts/monitor-recurring.cjs",
     "ai:acceptance": "electron scripts/ai-acceptance.cjs",
+    "sou:acceptance": "electron scripts/sou-acceptance.cjs",
     "ai:smoke": "node scripts/ai-smoke.cjs"
   },
   "dependencies": {

@@ -41,6 +41,20 @@ import { createTray } from './tray';
 const store = new Store();
 const souUndoRecords = new Map<string, { projectId: string; projectIds: string[]; before: ProjectPayload; afterUpdatedAt: number; expiresAt: number }>();
 const souRuns = new Map<string, { projectId: string; controller: AbortController }>();
+let lastSouProjectsFingerprint = '';
+
+function notifySouProjectsUpdated(payload: unknown): void {
+  let fingerprint = '';
+  try { fingerprint = JSON.stringify(payload); } catch { return; }
+  if (!fingerprint || fingerprint === lastSouProjectsFingerprint) return;
+  lastSouProjectsFingerprint = fingerprint;
+  const sou = getSouWindow();
+  if (!sou || sou.isDestroyed()) return;
+  setImmediate(() => {
+    const current = getSouWindow();
+    if (current && !current.isDestroyed()) current.webContents.send('sou:projects-updated', payload);
+  });
+}
 
 // dev 调试入口：HENG_SCH_DEBUG=1 时开放 CDP（9223），供截图/验收脚本连入；打包版不生效
 if (!app.isPackaged && process.env.HENG_SCH_DEBUG === '1') {
@@ -707,8 +721,7 @@ ipcMain.handle('store:set', (_, key: string, value: unknown) => {
     if (!isDeepStrictEqual(todos, value) && mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('sync:merged', { todos, groups });
   } else store.set(key, value);
   if (key === 'projects' && value && typeof value === 'object' && !Array.isArray(value)) {
-    const sou = getSouWindow();
-    if (sou && !sou.isDestroyed()) sou.webContents.send('sou:projects-updated', value);
+    notifySouProjectsUpdated(value);
   }
   return undefined;
 });
@@ -1161,8 +1174,7 @@ ipcMain.handle('sou:proposal:apply', (event, payload: unknown) => {
   const undoId = randomUUID();
   souUndoRecords.set(undoId, { projectId: body.projectId, projectIds, before, afterUpdatedAt: projectUpdatedAt(next, projectIds), expiresAt: now + 10 * 60_000 });
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('projects:updated', next);
-  const sou = getSouWindow();
-  if (sou && !sou.isDestroyed()) sou.webContents.send('sou:projects-updated', next);
+  notifySouProjectsUpdated(next);
   return { ok: true, undoId, applied: body.actions.length, state: next };
 });
 
@@ -1182,8 +1194,7 @@ ipcMain.handle('sou:proposal:undo', (event, undoId: unknown) => {
   store.set('projects', restored);
   souUndoRecords.delete(undoId);
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('projects:updated', restored);
-  const sou = getSouWindow();
-  if (sou && !sou.isDestroyed()) sou.webContents.send('sou:projects-updated', restored);
+  notifySouProjectsUpdated(restored);
   return { ok: true, state: restored };
 });
 

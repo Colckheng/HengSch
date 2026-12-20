@@ -455,8 +455,11 @@ async function run() {
     return e.getAttribute('role') === 'alert' && e.textContent.includes('无效')
       && [...e.querySelectorAll('.ai-notice-btn')].some(b => b.textContent.includes('重试'));
   })()`));
-  script.push((init) => sseResponse(textParts('恢复了，继续吧', 2), { signal: init.signal }));
-  await evaluate(`[...document.querySelectorAll('.ai-notice-btn')].find(b => b.textContent.includes('重试')).click()`);
+  // 重试路径使用单个完整文本块，并留出首包延迟让按钮状态更新先提交。
+  script.push((init) => sseResponse(textParts('恢复了，继续吧', 1), { firstDelayMs: 50, signal: init.signal }));
+  await evaluate(`document.querySelector('.ai-err .ai-notice-btn')?.click()`);
+  await wait(100);
+  await until(`!!document.querySelector('.ai-send') && !document.querySelector('.ai-stop')`, 8000);
   await until(`!document.querySelector('.ai-err') && [...document.querySelectorAll('.ai-msg-ai .ai-msg-body')].some(el => el.textContent.includes('恢复了'))`, 8000);
   check('重试后成功且错误条消失', true);
   script.push(() => ({ ok: false, status: 401, text: async () => 'invalid api key' }));

@@ -84,8 +84,14 @@ export function SouApp(): JSX.Element {
   const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeRequestIds = useRef<Record<string, string>>({});
   const currentProjectRef = useRef(projectId);
+  const sessionRef = useRef(session);
+
+  useEffect(() => {
+    sessionRef.current = session;
+  }, [session]);
 
   const persist = (next: SouSession, id = projectId, immediate = false) => {
+    sessionRef.current = next;
     setSession(next);
     const save = () => void window.souAPI.saveSession(id, next).catch(() => setNotice('会话保存失败，当前内容仍保留在窗口内'));
     if (immediate) save();
@@ -99,7 +105,9 @@ export function SouApp(): JSX.Element {
     if (!id) return;
     setLoading(true);
     void window.souAPI.getSession(id).then((value) => {
-      setSession(normalizeSession(value, id));
+      const next = normalizeSession(value, id);
+      sessionRef.current = next;
+      setSession(next);
       setLoadError(false);
       setLoading(false);
     }).catch(() => {
@@ -150,17 +158,17 @@ export function SouApp(): JSX.Element {
   useEffect(() => window.souAPI.onProjectsUpdated((value) => {
     const payload = value && typeof value === 'object' ? value as SouProjectsPayload : {};
     loadProjects();
-    setSession((current) => {
-      const nextProposals = current.pendingProposals.map((proposal) => proposal.status === 'pending' && proposalTouchesBlockedProject(proposal, current.projectId, payload)
-        ? { ...proposal, status: 'stale' as const, result: '项目已删除或归档，提案已失效，请恢复项目或重新发送' }
-        : proposal);
-      if (nextProposals.every((proposal, index) => proposal === current.pendingProposals[index])) return current;
-      const next = { ...current, pendingProposals: nextProposals, updatedAt: Date.now() };
-      void window.souAPI.saveSession(current.projectId, next).catch(() => setNotice('提案状态保存失败，当前结果仍保留在窗口内'));
-      setNotice('项目状态已变化，相关提案已置灰，请重新发送');
-      return next;
-    });
-  }), [projectId]);
+    const current = sessionRef.current;
+    const nextProposals = current.pendingProposals.map((proposal) => proposal.status === 'pending' && proposalTouchesBlockedProject(proposal, current.projectId, payload)
+      ? { ...proposal, status: 'stale' as const, result: '项目已删除或归档，提案已失效，请恢复项目或重新发送' }
+      : proposal);
+    if (nextProposals.every((proposal, index) => proposal === current.pendingProposals[index])) return;
+    const next = { ...current, pendingProposals: nextProposals, updatedAt: Date.now() };
+    sessionRef.current = next;
+    setSession(next);
+    void window.souAPI.saveSession(current.projectId, next).catch(() => setNotice('提案状态保存失败，当前结果仍保留在窗口内'));
+    setNotice('项目状态已变化，相关提案已置灰，请重新发送');
+  }), []);
 
   const title = useMemo(() => projectId ? `项目 · ${projectId}` : '项目小SOU', [projectId]);
   const isGenerating = Boolean(generating[projectId]);
@@ -185,6 +193,7 @@ export function SouApp(): JSX.Element {
     void window.souAPI.chat({ requestId, projectId: requestProjectId, projectIds: selectedScope, question: content, messages: nextMessages }).then(async (result) => {
       const latest = normalizeSession(await window.souAPI.getSession(requestProjectId), requestProjectId);
       if (currentProjectRef.current === requestProjectId) {
+        sessionRef.current = latest;
         setSession(latest);
         const proposal = latest.pendingProposals.find((item) => item.status === 'pending' && !selectedActions[item.id]);
         if (proposal) setSelectedActions((current) => ({ ...current, [proposal.id]: proposal.actions.map((_, index) => index) }));

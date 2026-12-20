@@ -221,7 +221,7 @@ Swiss UI 组件 + Context + 原生 HTML5 拖拽排序 + `WindowControls` 无边�
 | Web | `npx tsc --noEmit` + `npm run build` | 严格类型 + 生产构建 (含 PWA) |
 | 手机 | `npx tsc --noEmit` | 类型 (改 shared 后先 `npm run sync-shared`) |
 | 仓库根 | `npm test` | [套件统计](../README.md#测试)，末尾 `check:shared` |
-| 额外验收 | `reminder:integration`(18) / `monitor:recurring`(10) / `ai:acceptance`(62) | 不在 `npm test` 内，需单独跑 |
+| 额外验收 | `reminder:integration`(18) / `monitor:recurring`(10) / `ai:acceptance`(62) / `sou:acceptance`(11) | 不在 `npm test` 内，需单独跑；SOU 验收覆盖项目栏目、提案链路、归档失效和会话恢复 |
 
 ---
 

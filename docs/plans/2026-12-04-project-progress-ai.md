@@ -188,6 +188,8 @@ projects.json  ← 项目 / 里程碑 / 日志（新增）
 - 已接入整批应用、最新快照冲突检查、成功结果记录、有限撤销、10 分钟有效期、外部变更立即失效、撤销失败保留手动处理提示，以及「查看项目」入口。确认与撤销结果写入项目历史，来源标记为小SOU。
 - 自动验证结果为 `npm run build` 通过、`npm run lint` 通过、`npm run ai:acceptance` 通过 62/62 且 `rendererErrors` 为空。构建产物中存在 `dist/sou.html`、`dist/assets/sou-*.js` 和 `dist/main/sou-preload.js`。
 - 本轮修复了 AI 请求前 Windows 进程枚举阻塞首包的问题，并为项目上下文保存增加失败降级。`npm run ai:acceptance` 默认截图模式通过 62/62，`rendererErrors` 为空。无截图模式连续 3 次通过 62/62，均为 `rendererErrors=0`。模拟写盘失败和过期卡错误仍会在主进程 stderr 留下预期日志，但不再污染渲染层验收结果。
+- 旧 AI 抽屉验收脚本的错误后重试路径已改为单完整文本块，并等待生成结束后再核对恢复回复。最终默认截图模式连续 2 次、无截图模式连续 5 次均通过 62/62，`rendererErrors=0`，记录见 [`ai-acceptance-stability-2026-12-20.md`](../evidence/ai-assistant/ai-acceptance-stability-2026-12-20.md)。
+- 已新增 `npm run sou:acceptance`。构建后连续 10 次通过 11/11，覆盖项目栏目、左右键详情入口、420×560 小SOU窗口、提案依据与确认写入、归档失效、项目切换和关闭后草稿恢复。归档卡住问题已通过移除状态更新函数内的 IPC 副作用修复，证据见 [`sou-acceptance-2026-12-21.md`](../evidence/ai-assistant/sou-acceptance-2026-12-21.md)。
 - 尚未把真实 API 网络响应、桌面窗口拖动和外部同步冲突录屏作为本地通过条件。需要配置密钥后再做人工验收。
 
 ## 九、2026-12-19 Web 动效复核

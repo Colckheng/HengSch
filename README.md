@@ -351,6 +351,7 @@ Web 端  ──HTTP GET/PUT────────────────┤  
 | `npm run reminder:integration`（桌面） | 纸片提醒生产链路 18 项断言（含锁屏排队、解锁补弹、展示标记），证据落在 `docs/evidence/paper-reminder-rebuild/production-integration.json` |
 | `npm run monitor:recurring`（桌面） | 监测自动完成循环任务的去重回归 10 项断言（隔离 userData、真实 tick、模块重载模拟重启），证据 `docs/evidence/mobile-enhancements/2026-12-04-monitor-recurring.json` |
 | `npm run ai:acceptance`（桌面） | AI 抽屉手工剧本自动化验收；2026-12-04 为 62 项断言、0 渲染错误，报告 `docs/evidence/ai-assistant/ai-acceptance-report-2026-12-04.json`（`-- --no-screenshots` 可跳过截图） |
+| `npm run sou:acceptance`（桌面） | 项目栏目与独立小SOU验收；2026-12-21 连续 10 次 11/11，覆盖提案确认、归档失效、项目切换和草稿恢复，证据 `docs/evidence/ai-assistant/sou-acceptance-2026-12-21.md` |
 | `npm run ai:smoke`（桌面） | AI 服务 Node 侧冒烟，内置假 DeepSeek |
 | `bash services/sync-bridge/scripts/probe.sh http://<IP>:8642 <TOKEN>` | 部署验收探针 **9 项**（health / 鉴权 / 幂等 PUT / 回读 / stale etag 409 / DELETE 405 / 未知路径 404） |
 
