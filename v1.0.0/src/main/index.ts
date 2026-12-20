@@ -962,7 +962,7 @@ function normalizeSouSession(projectId: string, value: unknown): SouSession {
   };
 }
 
-function persistSouResult(projectId: string, projectIds: string[], result: ProjectAiChatResult, incomingMessages: AiChatMessage[], markUnread: boolean): void {
+function persistSouResult(projectId: string, projectIds: string[], question: string, result: ProjectAiChatResult, incomingMessages: AiChatMessage[], markUnread: boolean): void {
   const all = store.get('souSessions', {}) as Record<string, unknown>;
   const current = normalizeSouSession(projectId, all[projectId]);
   const incoming: SouSessionMessage[] = incomingMessages.map((message) => ({ role: message.role, content: message.content.slice(0, 8000), createdAt: Date.now() }));
@@ -974,6 +974,7 @@ function persistSouResult(projectId: string, projectIds: string[], result: Proje
       id: `sou_proposal_${randomUUID()}`,
       actions: result.actions,
       snapshotUpdatedAt: result.snapshotUpdatedAt,
+      question: question.slice(0, 8000),
       createdAt: Date.now(),
       status: 'pending'
     }];
@@ -1073,7 +1074,7 @@ ipcMain.handle('sou:chat', async (event, payload: unknown) => {
     }
   });
   const senderDestroyed = event.sender.isDestroyed();
-  persistSouResult(body.projectId, [body.projectId, ...projectIds], result, messages, senderDestroyed);
+  persistSouResult(body.projectId, [body.projectId, ...projectIds], body.question, result, messages, senderDestroyed || getPendingSouProjectId() !== body.projectId);
   if (!senderDestroyed) event.sender.send('sou:done', result);
   souRuns.delete(body.requestId);
   return result;
