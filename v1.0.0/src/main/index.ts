@@ -925,7 +925,7 @@ ipcMain.handle('sou:close', event => {
 });
 
 type SouSessionMessage = { role: 'user' | 'assistant' | 'system'; content: string; createdAt?: number; status?: string };
-type SouSession = { projectId: string; messages: SouSessionMessage[]; draft: string; pendingProposals: unknown[]; updatedAt: number };
+type SouSession = { projectId: string; messages: SouSessionMessage[]; draft: string; pendingProposals: unknown[]; scopeProjectIds: string[]; updatedAt: number };
 
 function validSouProjectId(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= 200;
@@ -946,6 +946,7 @@ function normalizeSouSession(projectId: string, value: unknown): SouSession {
     messages,
     draft: typeof input.draft === 'string' ? input.draft.slice(0, 8000) : '',
     pendingProposals: Array.isArray(input.pendingProposals) ? input.pendingProposals.slice(-20) : [],
+    scopeProjectIds: Array.isArray(input.scopeProjectIds) ? input.scopeProjectIds.filter(validSouProjectId).slice(0, 6) : [projectId],
     updatedAt: typeof input.updatedAt === 'number' ? input.updatedAt : 0
   };
 }
@@ -972,6 +973,16 @@ function readProjectPayload(): ProjectPayload {
 ipcMain.handle('sou:context', event => {
   assertSouWindowSender(event);
   return { projectId: getPendingSouProjectId() };
+});
+
+ipcMain.handle('sou:projects', event => {
+  assertSouWindowSender(event);
+  return readProjectPayload().projects.filter((project) => !project.deleted).map((project) => ({
+    id: project.id,
+    name: project.name,
+    status: project.status,
+    progress: project.progress
+  }));
 });
 
 ipcMain.handle('sou:session:get', (event, projectId: unknown) => {

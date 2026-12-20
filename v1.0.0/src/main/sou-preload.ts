@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('souAPI', {
   close: () => ipcRenderer.invoke('sou:close'),
   getProjectId: () => new URLSearchParams(window.location.search).get('projectId') ?? '',
   getContext: () => ipcRenderer.invoke('sou:context'),
+  getProjects: () => ipcRenderer.invoke('sou:projects'),
   getSession: (projectId: string) => ipcRenderer.invoke('sou:session:get', projectId),
   saveSession: (projectId: string, session: unknown) => ipcRenderer.invoke('sou:session:save', projectId, session),
   chat: (payload: unknown) => ipcRenderer.invoke('sou:chat', payload),
