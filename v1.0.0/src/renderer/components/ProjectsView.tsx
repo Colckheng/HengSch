@@ -22,11 +22,12 @@ function dateLabel(value?: number): string {
   return value ? new Date(value).toLocaleDateString('zh-CN') : '未设置';
 }
 
-function ProjectSummary({ project, milestones }: { project: Project; milestones: ProjectMilestone[] }): JSX.Element {
+function ProjectSummary({ project, milestones, unread }: { project: Project; milestones: ProjectMilestone[]; unread?: number }): JSX.Element {
   const done = milestones.filter((milestone) => milestone.status === 'done').length;
   return (
     <>
       <div className="desktop-project-meta">
+        {unread ? <span className="desktop-project-unread" title={`${unread} 条小SOU新消息`}>小SOU {unread > 9 ? '9+' : unread}</span> : null}
         <span className={`desktop-project-status status-${project.status}`}>{STATUS_LABEL[project.status]}</span>
         <span>{project.dueAt ? `截止 ${dateLabel(project.dueAt)}` : '无截止日期'}</span>
       </div>
@@ -124,6 +125,7 @@ export function ProjectsView({ focusProjectId }: { focusProjectId?: string | nul
   const [modalId, setModalId] = useState<string | null>(null);
   const [railId, setRailId] = useState<string | null>(null);
   const [newName, setNewName] = useState('');
+  const [unreadByProject, setUnreadByProject] = useState<Record<string, number>>({});
   const activeProjects = useMemo(() => projects.filter((project) => project.status !== 'done' && project.status !== 'archived'), [projects]);
   const finishedProjects = useMemo(() => projects.filter((project) => project.status === 'done' || project.status === 'archived'), [projects]);
   const findMilestones = (id: string) => milestones.filter((milestone) => milestone.projectId === id);
@@ -135,10 +137,17 @@ export function ProjectsView({ focusProjectId }: { focusProjectId?: string | nul
     if (focusProjectId) setModalId(focusProjectId);
   }, [focusProjectId]);
 
+  useEffect(() => {
+    let alive = true;
+    Promise.all(projects.map(async (project) => [project.id, await window.electronAPI.sou.unread(project.id).catch(() => 0)] as const))
+      .then((entries) => { if (alive) setUnreadByProject(Object.fromEntries(entries)); });
+    return () => { alive = false; };
+  }, [projects]);
+
   const renderCard = (project: Project) => (
     <article className={`desktop-project-card${railId === project.id ? ' is-rail' : ''}`} key={project.id} onContextMenu={(event) => { event.preventDefault(); setRailId(project.id); }}>
       <button type="button" className="desktop-project-card-open" onClick={() => setModalId(project.id)} aria-label={`打开项目 ${project.name}`}>
-        <ProjectSummary project={project} milestones={findMilestones(project.id)} />
+        <ProjectSummary project={project} milestones={findMilestones(project.id)} unread={unreadByProject[project.id]} />
       </button>
       <button type="button" className="desktop-project-rail-trigger" onClick={() => setRailId(project.id)} aria-label={`在右栏打开 ${project.name}`} title="在右栏打开">▥</button>
     </article>

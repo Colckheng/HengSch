@@ -113,7 +113,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   },
   sou: {
     open: (projectId: string) => ipcRenderer.invoke('sou:open', projectId),
-    purge: (projectId: string) => ipcRenderer.invoke('sou:purge-project', projectId)
+    purge: (projectId: string) => ipcRenderer.invoke('sou:purge-project', projectId),
+    unread: (projectId: string) => ipcRenderer.invoke('sou:unread', projectId)
   },
   projects: {
     onUpdated: (cb: (payload: unknown) => void) => {

@@ -11,7 +11,7 @@ contextBridge.exposeInMainWorld('souAPI', {
   applyProposal: (payload: unknown) => ipcRenderer.invoke('sou:proposal:apply', payload),
   undoProposal: (undoId: string) => ipcRenderer.invoke('sou:proposal:undo', undoId),
   viewProject: (projectId: string) => ipcRenderer.invoke('sou:view-project', projectId),
-  stop: () => ipcRenderer.invoke('sou:stop'),
+  stop: (requestId: string) => ipcRenderer.invoke('sou:stop', requestId),
   onProject: (cb: (projectId: string) => void) => {
     const handler = (_event: unknown, projectId: string) => cb(projectId);
     ipcRenderer.on('sou:project', handler);

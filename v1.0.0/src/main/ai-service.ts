@@ -35,6 +35,7 @@ const DEFAULT_SETTINGS: AiSettings = { model: 'deepseek-flash', monitorVerdictEn
 let storeRef: Store | null = null;
 let push: (channel: string, payload: unknown) => void = () => undefined;
 let activeRun: AbortController | null = null;
+const activeProjectRuns = new Map<string, AbortController>();
 let lastProcessNames: string[] = [];
 let drawerOpen = false;
 const proposals = new Map<string, { proposal: AiProposal; expires: number }>();
@@ -690,6 +691,7 @@ export async function runProjectAiChat(options: {
   payload: ProjectPayload;
   signal?: AbortSignal;
   onDelta?: (delta: string) => void;
+  requestId?: string;
 }): Promise<ProjectAiChatResult> {
   const selectedIds = [...new Set([options.projectId, ...(options.projectIds ?? [])])].slice(0, 6);
   const selected = new Set(selectedIds);
@@ -712,6 +714,9 @@ export async function runProjectAiChat(options: {
     `当前时间：${new Date().toISOString()}`
   ].join('\n');
   const controller = new AbortController();
+  const runKey = options.requestId || options.projectId;
+  activeProjectRuns.get(runKey)?.abort();
+  activeProjectRuns.set(runKey, controller);
   const timer = setTimeout(() => controller.abort(), STREAM_TIMEOUT_MS);
   options.signal?.addEventListener('abort', () => controller.abort());
   try {
@@ -743,7 +748,16 @@ export async function runProjectAiChat(options: {
     return { reply: '', actions: [], snapshotUpdatedAt, error: message };
   } finally {
     clearTimeout(timer);
+    if (activeProjectRuns.get(runKey) === controller) activeProjectRuns.delete(runKey);
   }
+}
+
+export function cancelProjectAiChat(requestId?: string): void {
+  if (requestId) {
+    activeProjectRuns.get(requestId)?.abort();
+    return;
+  }
+  for (const controller of activeProjectRuns.values()) controller.abort();
 }
 
 export function cancelAiChat(): void {

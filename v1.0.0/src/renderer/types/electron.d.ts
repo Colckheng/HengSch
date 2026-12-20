@@ -112,6 +112,7 @@ export interface ElectronAPI {
   sou: {
     open: (projectId: string) => Promise<boolean>;
     purge: (projectId: string) => Promise<boolean>;
+    unread: (projectId: string) => Promise<number>;
   };
   projects: {
     onUpdated: (cb: (payload: unknown) => void) => () => void;
