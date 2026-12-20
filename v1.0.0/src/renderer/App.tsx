@@ -13,6 +13,8 @@ import { TodoDetailModal } from './components/TodoDetailModal';
 import { GroupManagerModal } from './components/GroupManagerModal';
 import { SyncSettingsModal } from './components/SyncSettingsModal';
 import { ReminderSettingsModal } from './components/ReminderSettingsModal';
+import { ProjectsView } from './components/ProjectsView';
+import { ProjectProvider } from './context/ProjectContext';
 import type { Todo } from './types';
 import type { SyncStatus } from '@hengsch/shared-types';
 import './styles/index.css';
@@ -37,6 +39,8 @@ function AppContent(): JSX.Element {
   const [isSyncModalOpen, setIsSyncModalOpen] = useState(false);
   const [isReminderSettingsOpen, setIsReminderSettingsOpen] = useState(false);
   const [isAiOpen, setIsAiOpen] = useState(false);
+  const [section, setSection] = useState<'todos' | 'projects'>('todos');
+  const [projectOpenId, setProjectOpenId] = useState<string | null>(null);
   const [aiActivity, setAiActivity] = useState<{ busy: boolean; pendingCount: number }>({ busy: false, pendingCount: 0 });
   const handleAiActivityChange = useCallback((info: { busy: boolean; pendingCount: number }) => {
     setAiActivity(info);
@@ -49,6 +53,11 @@ function AppContent(): JSX.Element {
   const { allGroups, isInitialized: groupsReady, applySyncedGroups } = useGroups();
   const bootSyncedRef = useRef(false);
   const [quickAddTitle, setQuickAddTitle] = useState('');
+
+  useEffect(() => window.electronAPI.projects.onOpen((projectId) => {
+    setProjectOpenId(projectId);
+    setSection('projects');
+  }), []);
 
   // 监测配置随任务变化推送给主进程（once/recurring 均可绑定）
   useEffect(() => {
@@ -205,6 +214,10 @@ function AppContent(): JSX.Element {
           <span className="compact-bar-title">
             TODO <b>{pad(pendingCount)}</b>
           </span>
+          <nav className="section-nav compact-section-nav" aria-label="section navigation">
+            <button type="button" className={section === 'todos' ? 'active' : ''} onClick={() => setSection('todos')}>待办</button>
+            <button type="button" className={section === 'projects' ? 'active' : ''} onClick={() => setSection('projects')}>项目</button>
+          </nav>
           <div className="compact-bar-actions">
             {syncStatus && (
               <button
@@ -223,7 +236,14 @@ function AppContent(): JSX.Element {
       )}
       <div className="app-body">
         <div className="app-main">
+          {!isCompactMode && (
+            <nav className="section-nav" aria-label="section navigation">
+              <button type="button" className={section === 'todos' ? 'active' : ''} onClick={() => setSection('todos')}>待办</button>
+              <button type="button" className={section === 'projects' ? 'active' : ''} onClick={() => setSection('projects')}>项目</button>
+            </nav>
+          )}
           <div className="content">
+            {section === 'todos' ? <>
             <header className="swiss-head">
               <Odometer value={pendingCount} />
               <div className="head-right">
@@ -237,8 +257,9 @@ function AppContent(): JSX.Element {
             <div className="todo-container">
               <TodoList onEdit={handleEditTodo} onDetail={handleDetailTodo} />
             </div>
+            </> : <ProjectsView focusProjectId={projectOpenId} />}
           </div>
-          {!isCompactMode && (
+          {!isCompactMode && section === 'todos' && (
             <footer className={`page-footer ${isAiOpen ? 'ai-open' : ''}`}>
               <span
                 className="foot-count"
@@ -286,7 +307,7 @@ function AppContent(): JSX.Element {
             </footer>
           )}
         </div>
-        <AiDrawer open={isAiOpen} onClose={() => setIsAiOpen(false)} onActivityChange={handleAiActivityChange} />
+        {section === 'todos' && <AiDrawer open={isAiOpen} onClose={() => setIsAiOpen(false)} onActivityChange={handleAiActivityChange} />}
       </div>
       {isCompactMode && (
         <form className="compact-add" onSubmit={handleQuickAdd}>
@@ -314,7 +335,9 @@ function App(): JSX.Element {
     <WindowProvider>
       <GroupProvider>
         <TodoProvider>
-          <AppContent />
+          <ProjectProvider>
+            <AppContent />
+          </ProjectProvider>
         </TodoProvider>
       </GroupProvider>
     </WindowProvider>

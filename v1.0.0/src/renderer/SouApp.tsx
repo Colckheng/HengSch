@@ -1,0 +1,152 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+
+interface SouMessage { role: 'user' | 'assistant' | 'system'; content: string; createdAt?: number }
+interface SouProposal { id: string; actions: unknown[]; snapshotUpdatedAt: number; createdAt: number; status: 'pending' | 'applied' | 'stale' | 'reverted' | 'undo_failed'; undoId?: string; result?: string }
+interface SouSession { projectId: string; messages: SouMessage[]; draft: string; pendingProposals: SouProposal[]; updatedAt: number }
+interface ProjectAiResult { reply: string; actions: unknown[]; snapshotUpdatedAt: number; error?: string }
+
+declare global {
+  interface Window {
+    souAPI: {
+      close: () => Promise<boolean>;
+      getProjectId: () => string;
+      getContext: () => Promise<{ projectId: string }>;
+      getSession: (projectId: string) => Promise<unknown>;
+      saveSession: (projectId: string, session: unknown) => Promise<boolean>;
+      chat: (payload: unknown) => Promise<ProjectAiResult>;
+      applyProposal: (payload: unknown) => Promise<{ ok: boolean; undoId?: string; error?: string; applied?: number }>;
+      undoProposal: (undoId: string) => Promise<{ ok: boolean; error?: string }>;
+      viewProject: (projectId: string) => Promise<boolean>;
+      onProject: (cb: (projectId: string) => void) => () => void;
+    };
+  }
+}
+
+const EMPTY_SESSION = (projectId: string): SouSession => ({ projectId, messages: [], draft: '', pendingProposals: [], updatedAt: 0 });
+
+function normalizeSession(value: unknown, projectId: string): SouSession {
+  if (!value || typeof value !== 'object') return EMPTY_SESSION(projectId);
+  const input = value as Partial<SouSession>;
+  return {
+    projectId,
+    messages: Array.isArray(input.messages)
+      ? input.messages.filter((message): message is SouMessage => Boolean(message) && typeof message === 'object' && ['user', 'assistant', 'system'].includes((message as SouMessage).role) && typeof (message as SouMessage).content === 'string').slice(-40)
+      : [],
+    draft: typeof input.draft === 'string' ? input.draft.slice(0, 8000) : '',
+    pendingProposals: Array.isArray(input.pendingProposals) ? input.pendingProposals.filter(Boolean).slice(-20) as SouProposal[] : [],
+    updatedAt: typeof input.updatedAt === 'number' ? input.updatedAt : 0
+  };
+}
+
+export function SouApp(): JSX.Element {
+  const [projectId, setProjectId] = useState(() => window.souAPI.getProjectId());
+  const [session, setSession] = useState<SouSession>(() => EMPTY_SESSION(projectId));
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+  const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const persist = (next: SouSession, id = projectId, immediate = false) => {
+    setSession(next);
+    const save = () => void window.souAPI.saveSession(id, next).catch(() => setNotice('会话保存失败，当前内容仍保留在窗口内'));
+    if (immediate) save();
+    else {
+      if (draftTimer.current) clearTimeout(draftTimer.current);
+      draftTimer.current = setTimeout(save, 300);
+    }
+  };
+
+  const load = (id: string) => {
+    if (!id) return;
+    setLoading(true);
+    void window.souAPI.getSession(id).then((value) => {
+      setSession(normalizeSession(value, id));
+      setLoading(false);
+    }).catch(() => {
+      setSession(EMPTY_SESSION(id));
+      setNotice('会话恢复失败，草稿未被覆盖');
+      setLoading(false);
+    });
+  };
+
+  useEffect(() => {
+    void window.souAPI.getContext().then((context) => {
+      const id = context?.projectId || projectId;
+      setProjectId(id);
+      load(id);
+    }).catch(() => load(projectId));
+    return window.souAPI.onProject((id) => {
+      setProjectId(id);
+      load(id);
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const title = useMemo(() => projectId ? `项目 · ${projectId}` : '项目小SOU', [projectId]);
+  const pending = session.pendingProposals.filter((proposal) => proposal.status === 'pending');
+
+  const send = () => {
+    const content = session.draft.trim();
+    if (!content || busy) return;
+    const nextMessages = [...session.messages, { role: 'user' as const, content, createdAt: Date.now() }];
+    const nextSession = { ...session, messages: nextMessages, draft: '' };
+    persist(nextSession, projectId, true);
+    setBusy(true);
+    setNotice('小SOU 正在读取当前项目快照…');
+    void window.souAPI.chat({ projectId, projectIds: [projectId], question: content, messages: nextMessages }).then((result) => {
+      const assistant = result.error ? `项目 AI 暂不可用：${result.error}` : result.reply || '已收到问题。';
+      const proposal: SouProposal | null = !result.error && result.actions.length
+        ? { id: `sou_proposal_${Date.now()}`, actions: result.actions, snapshotUpdatedAt: result.snapshotUpdatedAt, createdAt: Date.now(), status: 'pending' }
+        : null;
+      const updated: SouSession = {
+        ...nextSession,
+        messages: [...nextMessages, { role: 'assistant', content: assistant, createdAt: Date.now() }],
+        pendingProposals: proposal ? [...nextSession.pendingProposals, proposal] : nextSession.pendingProposals
+      };
+      persist(updated, projectId, true);
+      setNotice(proposal ? '已生成待确认提案，确认后才会写入项目。' : result.error ? '本轮未写入项目数据。' : '本轮为只读答复。');
+    }).catch((error) => {
+      persist({ ...nextSession, messages: [...nextMessages, { role: 'assistant', content: `项目 AI 请求失败：${error instanceof Error ? error.message : String(error)}` }] }, projectId, true);
+      setNotice('请求失败，原问题和草稿已保留');
+    }).finally(() => setBusy(false));
+  };
+
+  const apply = (proposal: SouProposal) => {
+    if (proposal.status !== 'pending') return;
+    setBusy(true);
+    void window.souAPI.applyProposal({ projectId, projectIds: [projectId], actions: proposal.actions, snapshotUpdatedAt: proposal.snapshotUpdatedAt }).then((result) => {
+      const updated = session.pendingProposals.map((item) => item.id === proposal.id ? { ...item, status: result.ok ? 'applied' as const : 'stale' as const, undoId: result.undoId, result: result.ok ? `已确认 ${result.applied ?? proposal.actions.length} 条动作` : result.error } : item);
+      persist({ ...session, pendingProposals: updated }, projectId, true);
+      setNotice(result.ok ? '提案已写入项目，10 分钟内可有限撤销。' : result.error || '提案未写入项目');
+    }).catch((error) => setNotice(`提案应用失败：${error instanceof Error ? error.message : String(error)}。原提案仍保留。`)).finally(() => setBusy(false));
+  };
+
+  const undo = (proposal: SouProposal) => {
+    if (!proposal.undoId || proposal.status !== 'applied') return;
+    setBusy(true);
+    void window.souAPI.undoProposal(proposal.undoId).then((result) => {
+      const updated = session.pendingProposals.map((item) => item.id === proposal.id ? { ...item, status: result.ok ? 'reverted' as const : 'undo_failed' as const, result: result.ok ? '已撤销，并追加撤销记录' : `撤销失败：${result.error || '请到项目详情手动处理'}` } : item);
+      persist({ ...session, pendingProposals: updated }, projectId, true);
+      setNotice(result.ok ? '已撤销本组动作，原确认卡保留为只读历史。' : result.error || '撤销失败，请到项目详情手动处理');
+    }).finally(() => setBusy(false));
+  };
+
+  return (
+    <main className="sou-window">
+      <header className="sou-window-head">
+        <div className="sou-window-drag"><span className="section-kicker">SOU</span><h1>小SOU</h1><p>{title}</p></div>
+        <button type="button" className="sou-window-close" onClick={() => void window.souAPI.close()} aria-label="关闭小SOU">×</button>
+      </header>
+      <section className="sou-window-notice" aria-live="polite">{notice || '项目会话按项目分别保存。提案确认后才会写入。'}</section>
+      <section className="sou-window-messages" aria-label="小SOU会话">
+        {loading ? <p className="desktop-project-empty">正在恢复会话…</p> : session.messages.length ? session.messages.map((message, index) => <article className={`sou-message ${message.role}`} key={`${message.role}-${index}`}><b>{message.role === 'user' ? '你' : '小SOU'}</b><p>{message.content}</p></article>) : <p className="desktop-project-empty">先写下想了解或要更新的项目问题。</p>}
+        {pending.map((proposal) => <article className="sou-proposal" key={proposal.id}><strong>待确认提案 · {proposal.actions.length} 条动作</strong><p>将按当前项目快照执行，确认前不会写入。</p><div className="sou-proposal-actions"><button type="button" disabled={busy} onClick={() => apply(proposal)}>确认应用</button><button type="button" disabled={busy} onClick={() => persist({ ...session, pendingProposals: session.pendingProposals.map((item) => item.id === proposal.id ? { ...item, status: 'stale' as const, result: '用户取消' } : item) }, projectId, true)}>取消</button></div></article>)}
+        {session.pendingProposals.filter((proposal) => proposal.status !== 'pending').map((proposal) => <article className={`sou-result ${proposal.status}`} key={proposal.id}><strong>{proposal.status === 'applied' ? '已确认' : proposal.status === 'reverted' ? '已撤销' : proposal.status === 'undo_failed' ? '撤销失败' : '提案失效'}</strong><p>{proposal.result || '状态已记录。'}</p>{proposal.status === 'applied' && <div className="sou-proposal-actions"><button type="button" disabled={busy} onClick={() => undo(proposal)}>撤销</button><button type="button" onClick={() => void window.souAPI.viewProject(projectId)}>查看项目</button></div>}{proposal.status !== 'applied' && <button type="button" onClick={() => void window.souAPI.viewProject(projectId)}>查看项目</button>}</article>)}
+      </section>
+      <form className="sou-window-input" onSubmit={(event) => { event.preventDefault(); send(); }}>
+        <textarea value={session.draft} onChange={(event) => persist({ ...session, draft: event.target.value.slice(0, 8000) })} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); send(); } }} placeholder="输入项目问题，回车发送" rows={3} aria-label="小SOU输入" disabled={busy} />
+        <button type="submit" disabled={busy || !session.draft.trim()}>发送</button>
+      </form>
+    </main>
+  );
+}

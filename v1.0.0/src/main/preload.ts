@@ -110,5 +110,21 @@ contextBridge.exposeInMainWorld('electronAPI', {
       ipcRenderer.on('ai:chunk', handler);
       return () => ipcRenderer.removeListener('ai:chunk', handler);
     }
+  },
+  sou: {
+    open: (projectId: string) => ipcRenderer.invoke('sou:open', projectId),
+    purge: (projectId: string) => ipcRenderer.invoke('sou:purge-project', projectId)
+  },
+  projects: {
+    onUpdated: (cb: (payload: unknown) => void) => {
+      const handler = (_event: unknown, payload: unknown) => cb(payload);
+      ipcRenderer.on('projects:updated', handler);
+      return () => ipcRenderer.removeListener('projects:updated', handler);
+    },
+    onOpen: (cb: (projectId: string) => void) => {
+      const handler = (_event: unknown, projectId: string) => cb(projectId);
+      ipcRenderer.on('projects:open', handler);
+      return () => ipcRenderer.removeListener('projects:open', handler);
+    }
   }
 });

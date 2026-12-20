@@ -1,8 +1,16 @@
 import type Store from 'electron-store';
-import type { Todo, Group, AiProposal, AiChatMessage, AiChatResult } from '@hengsch/shared-types';
+import type { Todo, Group, AiProposal, AiChatMessage, AiChatResult, AiProjectAction, ProjectPayload } from '@hengsch/shared-types';
+import { buildProjectSnapshot } from '@hengsch/shared-logic';
 import { stageProposal, stageProposalBatch, applyProposal, STAGE_BATCH_MAX, type AiDataContext } from './ai-tools';
 
 export type { AiChatMessage, AiChatResult };
+
+export interface ProjectAiChatResult {
+  reply: string;
+  actions: AiProjectAction[];
+  snapshotUpdatedAt: number;
+  error?: string;
+}
 
 export interface AiSettings {
   apiKey?: string;
@@ -643,6 +651,98 @@ export async function runAiChat(options: { messages: AiChatMessage[]; processNam
   } finally {
     clearTimeout(timer);
     if (activeRun === controller) activeRun = null;
+  }
+}
+
+function projectSnapshotUpdatedAt(payload: ProjectPayload, projectIds: string[]): number {
+  const selected = new Set(projectIds);
+  return Math.max(
+    0,
+    ...payload.projects.filter((project) => selected.has(project.id)).map((project) => project.updatedAt ?? 0),
+    ...payload.milestones.filter((milestone) => selected.has(milestone.projectId)).map((milestone) => milestone.updatedAt ?? 0),
+    ...payload.logs.filter((log) => selected.has(log.projectId)).map((log) => log.updatedAt ?? 0)
+  );
+}
+
+function parseProjectReply(text: string): { reply: string; actions: AiProjectAction[] } {
+  const start = text.indexOf('{');
+  const end = text.lastIndexOf('}');
+  if (start >= 0 && end > start) {
+    try {
+      const value = JSON.parse(text.slice(start, end + 1)) as { reply?: unknown; actions?: unknown };
+      return {
+        reply: typeof value.reply === 'string' ? value.reply.slice(0, 4000) : text.slice(0, 4000),
+        actions: Array.isArray(value.actions) ? value.actions.slice(0, 20) as AiProjectAction[] : []
+      };
+    } catch {
+      // 模型偶尔会带解释文字，保留原文作为只读回复。
+    }
+  }
+  return { reply: text.slice(0, 4000), actions: [] };
+}
+
+/** 项目小SOU专用请求。它只读项目快照并返回待确认动作，不复用待办工具循环。 */
+export async function runProjectAiChat(options: {
+  projectId: string;
+  projectIds?: string[];
+  question: string;
+  messages?: AiChatMessage[];
+  payload: ProjectPayload;
+  signal?: AbortSignal;
+  onDelta?: (delta: string) => void;
+}): Promise<ProjectAiChatResult> {
+  const selectedIds = [...new Set([options.projectId, ...(options.projectIds ?? [])])].slice(0, 6);
+  const selected = new Set(selectedIds);
+  const scoped: ProjectPayload = {
+    projects: options.payload.projects.filter((project) => selected.has(project.id)),
+    milestones: options.payload.milestones.filter((milestone) => selected.has(milestone.projectId)),
+    logs: options.payload.logs.filter((log) => selected.has(log.projectId))
+  };
+  const snapshot = buildProjectSnapshot(scoped, 30, 5);
+  const snapshotUpdatedAt = projectSnapshotUpdatedAt(scoped, selectedIds);
+  const settings = storeRef ? readAiSettings(storeRef) : DEFAULT_SETTINGS;
+  if (!settings.apiKey) return { reply: '', actions: [], snapshotUpdatedAt, error: '未配置 AI：请先在设置里填入 DeepSeek API key' };
+  const history = (options.messages ?? []).slice(-20).map((message) => ({ role: message.role, content: message.content.slice(0, 4000) }));
+  const system = [
+    '你是 HengSch 的项目小SOU。只输出一个 JSON 对象，不要 Markdown 代码块。',
+    '格式为 {"reply":"给用户看的中文答复","actions":[]}。',
+    'actions 只能使用项目动作契约 project.create/project.update/project.delete/milestone.add/milestone.update/milestone.delete/log.add/progress.set，最多 20 条。',
+    '只能引用项目快照中出现的 id。用户只是询问时 actions 必须为空。确认前不要声称已写入。',
+    `当前项目快照：${JSON.stringify(snapshot)}`,
+    `当前时间：${new Date().toISOString()}`
+  ].join('\n');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), STREAM_TIMEOUT_MS);
+  options.signal?.addEventListener('abort', () => controller.abort());
+  try {
+    const response = await callDeepSeek({ messages: [{ role: 'system', content: system }, ...history, { role: 'user', content: options.question.slice(0, 8000) }] }, controller.signal);
+    const reader = response.body?.getReader();
+    if (!reader) throw new Error('DeepSeek 未返回响应体');
+    const feed = createSseFeed();
+    const decoder = new TextDecoder();
+    let text = '';
+    let done = false;
+    while (!done) {
+      const { done: finished, value } = await reader.read();
+      if (finished) break;
+      for (const payload of feed.push(decoder.decode(value, { stream: true }))) {
+        if (payload === '[DONE]') { done = true; break; }
+        try {
+          const event = JSON.parse(payload) as { choices?: Array<{ delta?: { content?: string | null } }> };
+          const delta = event.choices?.[0]?.delta?.content ?? '';
+          if (delta) { text += delta; options.onDelta?.(delta); }
+        } catch {
+          // 忽略不可解析的 SSE 行，等待下一行。
+        }
+      }
+    }
+    const parsed = parseProjectReply(text);
+    return { ...parsed, snapshotUpdatedAt };
+  } catch (error) {
+    const message = (error as Error)?.name === 'AbortError' ? '已停止生成' : error instanceof Error ? error.message : '项目 AI 服务异常';
+    return { reply: '', actions: [], snapshotUpdatedAt, error: message };
+  } finally {
+    clearTimeout(timer);
   }
 }
 

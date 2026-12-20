@@ -1,0 +1,29 @@
+import { contextBridge, ipcRenderer } from 'electron';
+
+contextBridge.exposeInMainWorld('souAPI', {
+  close: () => ipcRenderer.invoke('sou:close'),
+  getProjectId: () => new URLSearchParams(window.location.search).get('projectId') ?? '',
+  getContext: () => ipcRenderer.invoke('sou:context'),
+  getSession: (projectId: string) => ipcRenderer.invoke('sou:session:get', projectId),
+  saveSession: (projectId: string, session: unknown) => ipcRenderer.invoke('sou:session:save', projectId, session),
+  chat: (payload: unknown) => ipcRenderer.invoke('sou:chat', payload),
+  applyProposal: (payload: unknown) => ipcRenderer.invoke('sou:proposal:apply', payload),
+  undoProposal: (undoId: string) => ipcRenderer.invoke('sou:proposal:undo', undoId),
+  viewProject: (projectId: string) => ipcRenderer.invoke('sou:view-project', projectId),
+  stop: () => ipcRenderer.invoke('sou:stop'),
+  onProject: (cb: (projectId: string) => void) => {
+    const handler = (_event: unknown, projectId: string) => cb(projectId);
+    ipcRenderer.on('sou:project', handler);
+    return () => ipcRenderer.removeListener('sou:project', handler);
+  },
+  onChunk: (cb: (payload: { delta: string }) => void) => {
+    const handler = (_event: unknown, payload: { delta: string }) => cb(payload);
+    ipcRenderer.on('sou:chunk', handler);
+    return () => ipcRenderer.removeListener('sou:chunk', handler);
+  },
+  onDone: (cb: (payload: unknown) => void) => {
+    const handler = (_event: unknown, payload: unknown) => cb(payload);
+    ipcRenderer.on('sou:done', handler);
+    return () => ipcRenderer.removeListener('sou:done', handler);
+  }
+});

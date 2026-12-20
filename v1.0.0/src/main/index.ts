@@ -5,6 +5,7 @@ import { isDeepStrictEqual } from 'node:util';
 import Store from 'electron-store';
 import { setAutoStart, getAutoStart, healAutoStart } from './auto-start';
 import { abortAskWindows } from './ask-window';
+import { closeSouWindow, getPendingSouProjectId, getSouWindow, openSouWindow } from './sou-window';
 import { getAppIcon } from './app-icon';
 import {
   initMonitorService,
@@ -29,15 +30,16 @@ import {
   stopSyncService
 } from './sync-service';
 import { initReminderService, stopReminderService, listOpenReminders, runReminderAction, setReminderGate } from './reminder-service';
-import { initAiService, runAiChat, cancelAiChat, commitProposal, commitProposalBatch, rejectProposal, refreshProposalExpiry, listQueuedProposals, maskedAiSettings, writeAiSettings, testAiConnection, setDrawerOpen, type AiChatMessage, type AiSettings } from './ai-service';
+import { initAiService, runAiChat, runProjectAiChat, cancelAiChat, commitProposal, commitProposalBatch, rejectProposal, refreshProposalExpiry, listQueuedProposals, maskedAiSettings, writeAiSettings, testAiConnection, setDrawerOpen, type AiChatMessage, type AiSettings } from './ai-service';
 import { initVoiceService, getVoiceModelStatus, setVoiceEngine, startVoiceModelDownload, transcribe } from './voice-service';
 import { previewPaper } from './paper-window';
-import { mergeSyncStates } from '@hengsch/shared-logic';
-import type { Todo, Group } from '@hengsch/shared-types';
+import { applyProjectActions, mergeSyncStates } from '@hengsch/shared-logic';
+import type { Todo, Group, ProjectPayload, AiProjectAction } from '@hengsch/shared-types';
 import type { SyncConfig, SyncPayload } from '@hengsch/shared-types';
 import { createTray } from './tray';
 
 const store = new Store();
+const souUndoRecords = new Map<string, { projectId: string; projectIds: string[]; before: ProjectPayload; afterUpdatedAt: number; expiresAt: number }>();
 
 // dev 调试入口：HENG_SCH_DEBUG=1 时开放 CDP（9223），供截图/验收脚本连入；打包版不生效
 if (!app.isPackaged && process.env.HENG_SCH_DEBUG === '1') {
@@ -682,6 +684,7 @@ ipcMain.handle('window:getBounds', () => {
 const RENDERER_STORE_KEYS = new Set<string>([
   'todos',
   'groups',
+  'projects',
   'compactMode',
   'syncOrderMigrated',
   'reminderSettings'
@@ -868,7 +871,16 @@ ipcMain.handle('reminder:act', (event, command: { todoId?: string; remindAt?: nu
 });
 
 function assertTrustedSender(event: Electron.IpcMainInvokeEvent): void {
+  assertMainWindowSender(event);
+}
+
+function assertMainWindowSender(event: Electron.IpcMainInvokeEvent): void {
   if (!mainWindow || event.sender !== mainWindow.webContents) throw new Error('Unauthorized');
+}
+
+function assertSouWindowSender(event: Electron.IpcMainInvokeEvent): void {
+  const sou = getSouWindow();
+  if (!sou || event.sender !== sou.webContents) throw new Error('Unauthorized');
 }
 
 function sanitizeChatMessages(messages: unknown): AiChatMessage[] {
@@ -885,13 +897,209 @@ function sanitizeChatMessages(messages: unknown): AiChatMessage[] {
 }
 
 ipcMain.handle('ai:chat', async (event, messages: unknown) => {
-  assertTrustedSender(event);
+  assertMainWindowSender(event);
   const processNames = await listProcessDisplayNames();
   return runAiChat({ messages: sanitizeChatMessages(messages), processNames });
 });
 
+ipcMain.handle('sou:open', (event, projectId: unknown) => {
+  assertMainWindowSender(event);
+  if (typeof projectId !== 'string' || !projectId || projectId.length > 200) throw new Error('Invalid project id');
+  openSouWindow(store, projectId);
+  return true;
+});
+
+ipcMain.handle('sou:purge-project', (event, projectId: unknown) => {
+  assertMainWindowSender(event);
+  if (!validSouProjectId(projectId)) throw new Error('Invalid project id');
+  const all = store.get('souSessions', {}) as Record<string, unknown>;
+  delete all[projectId];
+  store.set('souSessions', all);
+  return true;
+});
+
+ipcMain.handle('sou:close', event => {
+  assertSouWindowSender(event);
+  closeSouWindow();
+  return true;
+});
+
+type SouSessionMessage = { role: 'user' | 'assistant' | 'system'; content: string; createdAt?: number; status?: string };
+type SouSession = { projectId: string; messages: SouSessionMessage[]; draft: string; pendingProposals: unknown[]; updatedAt: number };
+
+function validSouProjectId(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && value.length <= 200;
+}
+
+function normalizeSouSession(projectId: string, value: unknown): SouSession {
+  const input = value && typeof value === 'object' ? value as Partial<SouSession> : {};
+  const messages = Array.isArray(input.messages)
+    ? input.messages.slice(-40).flatMap((message) => {
+      if (!message || typeof message !== 'object') return [];
+      const item = message as SouSessionMessage;
+      if (!['user', 'assistant', 'system'].includes(item.role) || typeof item.content !== 'string') return [];
+      return [{ role: item.role, content: item.content.slice(0, 8000), ...(typeof item.createdAt === 'number' ? { createdAt: item.createdAt } : {}) }];
+    })
+    : [];
+  return {
+    projectId,
+    messages,
+    draft: typeof input.draft === 'string' ? input.draft.slice(0, 8000) : '',
+    pendingProposals: Array.isArray(input.pendingProposals) ? input.pendingProposals.slice(-20) : [],
+    updatedAt: typeof input.updatedAt === 'number' ? input.updatedAt : 0
+  };
+}
+
+function projectUpdatedAt(payload: ProjectPayload, projectIds: string[]): number {
+  const selected = new Set(projectIds);
+  return Math.max(
+    0,
+    ...payload.projects.filter((project) => selected.has(project.id)).map((project) => project.updatedAt ?? 0),
+    ...payload.milestones.filter((milestone) => selected.has(milestone.projectId)).map((milestone) => milestone.updatedAt ?? 0),
+    ...payload.logs.filter((log) => selected.has(log.projectId)).map((log) => log.updatedAt ?? 0)
+  );
+}
+
+function readProjectPayload(): ProjectPayload {
+  const value = store.get('projects', { projects: [], milestones: [], logs: [] }) as Partial<ProjectPayload>;
+  return {
+    projects: Array.isArray(value.projects) ? value.projects : [],
+    milestones: Array.isArray(value.milestones) ? value.milestones : [],
+    logs: Array.isArray(value.logs) ? value.logs : []
+  };
+}
+
+ipcMain.handle('sou:context', event => {
+  assertSouWindowSender(event);
+  return { projectId: getPendingSouProjectId() };
+});
+
+ipcMain.handle('sou:session:get', (event, projectId: unknown) => {
+  assertSouWindowSender(event);
+  if (!validSouProjectId(projectId)) throw new Error('Invalid project id');
+  const all = store.get('souSessions', {}) as Record<string, unknown>;
+  return normalizeSouSession(projectId, all[projectId]);
+});
+
+ipcMain.handle('sou:session:save', (event, projectId: unknown, value: unknown) => {
+  assertSouWindowSender(event);
+  if (!validSouProjectId(projectId)) throw new Error('Invalid project id');
+  const all = store.get('souSessions', {}) as Record<string, unknown>;
+  all[projectId] = { ...normalizeSouSession(projectId, value), updatedAt: Date.now() };
+  store.set('souSessions', all);
+  return true;
+});
+
+ipcMain.handle('sou:chat', async (event, payload: unknown) => {
+  assertSouWindowSender(event);
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('Invalid project AI request');
+  const body = payload as { projectId?: unknown; projectIds?: unknown; question?: unknown; messages?: unknown };
+  if (!validSouProjectId(body.projectId) || typeof body.question !== 'string' || !body.question.trim() || body.question.length > 8000) throw new Error('Invalid project AI request');
+  const projectIds = Array.isArray(body.projectIds) ? body.projectIds.filter(validSouProjectId).slice(0, 5) : [];
+  const messages = body.messages === undefined ? [] : sanitizeChatMessages(body.messages);
+  const payloadData = store.get('projects', { projects: [], milestones: [], logs: [] }) as ProjectPayload;
+  const result = await runProjectAiChat({
+    projectId: body.projectId,
+    projectIds,
+    question: body.question,
+    messages,
+    payload: {
+      projects: Array.isArray(payloadData.projects) ? payloadData.projects : [],
+      milestones: Array.isArray(payloadData.milestones) ? payloadData.milestones : [],
+      logs: Array.isArray(payloadData.logs) ? payloadData.logs : []
+    },
+    onDelta: delta => {
+      const sou = getSouWindow();
+      if (sou && !sou.isDestroyed()) sou.webContents.send('sou:chunk', { delta });
+    }
+  });
+  const sou = getSouWindow();
+  if (sou && !sou.isDestroyed()) sou.webContents.send('sou:done', result);
+  return result;
+});
+
+ipcMain.handle('sou:proposal:apply', (event, payload: unknown) => {
+  assertSouWindowSender(event);
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('Invalid project proposal');
+  const body = payload as { projectId?: unknown; projectIds?: unknown; actions?: unknown; snapshotUpdatedAt?: unknown };
+  if (!validSouProjectId(body.projectId) || !Array.isArray(body.actions) || !body.actions.length || body.actions.length > 20 || typeof body.snapshotUpdatedAt !== 'number') throw new Error('Invalid project proposal');
+  const current = readProjectPayload();
+  const actions = body.actions as AiProjectAction[];
+  const projectIds = [body.projectId, ...(Array.isArray(body.projectIds) ? body.projectIds.filter(validSouProjectId) : [])];
+  if (projectUpdatedAt(current, projectIds) !== body.snapshotUpdatedAt) return { ok: false, error: '项目已被其他来源更新，提案已失效，请重新询问' };
+  const before = JSON.parse(JSON.stringify(current)) as ProjectPayload;
+  let next = applyProjectActions(current, actions, {
+    now: Date.now(),
+    deviceId: 'sou',
+    newId: () => `sou_${randomUUID()}`
+  });
+  const now = Date.now();
+  const targetIds = new Set<string>();
+  for (const action of actions) {
+    if ('projectId' in action && typeof action.projectId === 'string') targetIds.add(action.projectId);
+    if ('milestoneId' in action && typeof action.milestoneId === 'string') {
+      const milestone = current.milestones.find((item) => item.id === action.milestoneId);
+      if (milestone) targetIds.add(milestone.projectId);
+    }
+  }
+  for (const project of next.projects) {
+    if (!current.projects.some((item) => item.id === project.id)) targetIds.add(project.id);
+  }
+  const auditLogs = [...targetIds].filter((projectId) => next.projects.some((project) => project.id === projectId)).map((projectId) => ({
+    id: `sou_${randomUUID()}`,
+    projectId,
+    text: `小SOU 已确认 ${actions.length} 条项目动作`,
+    kind: 'ai' as const,
+    source: 'ai' as const,
+    at: now,
+    createdAt: now,
+    updatedAt: now,
+    deviceId: 'sou'
+  }));
+  next = { ...next, logs: [...next.logs, ...auditLogs] };
+  store.set('projects', next);
+  const undoId = randomUUID();
+  souUndoRecords.set(undoId, { projectId: body.projectId, projectIds, before, afterUpdatedAt: projectUpdatedAt(next, projectIds), expiresAt: now + 10 * 60_000 });
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('projects:updated', next);
+  return { ok: true, undoId, applied: body.actions.length, state: next };
+});
+
+ipcMain.handle('sou:proposal:undo', (event, undoId: unknown) => {
+  assertSouWindowSender(event);
+  if (typeof undoId !== 'string' || !undoId) throw new Error('Invalid undo id');
+  const record = souUndoRecords.get(undoId);
+  if (!record || Date.now() > record.expiresAt) return { ok: false, error: '撤销入口已过期，请到项目详情手动处理' };
+  const current = readProjectPayload();
+  if (projectUpdatedAt(current, record.projectIds) !== record.afterUpdatedAt) return { ok: false, error: '项目已被其他来源更新，撤销入口已失效' };
+  const restored = JSON.parse(JSON.stringify(record.before)) as ProjectPayload;
+  const target = restored.projects.find((project) => project.id === record.projectId && !project.deleted);
+  if (target) {
+    const now = Date.now();
+    restored.logs = [...restored.logs, { id: `sou_${randomUUID()}`, projectId: target.id, text: '小SOU 撤销了上一组已确认动作', kind: 'ai', source: 'ai', at: now, createdAt: now, updatedAt: now, deviceId: 'sou' }];
+  }
+  store.set('projects', restored);
+  souUndoRecords.delete(undoId);
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('projects:updated', restored);
+  return { ok: true, state: restored };
+});
+
+ipcMain.handle('sou:view-project', (event, projectId: unknown) => {
+  assertSouWindowSender(event);
+  if (!validSouProjectId(projectId)) throw new Error('Invalid project id');
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('projects:open', projectId);
+    showMainWindow();
+  }
+  return true;
+});
+
+ipcMain.handle('sou:stop', event => {
+  assertSouWindowSender(event);
+  throw new Error('项目 AI 服务尚未接入独立停止协议');
+});
+
 ipcMain.handle('ai:stop', event => {
-  assertTrustedSender(event);
+  assertMainWindowSender(event);
   cancelAiChat();
 });
 

@@ -109,6 +109,14 @@ export interface ElectronAPI {
     onMonitorVerdict: (cb: (payload: { todoId: string; title: string; verdict: 'complete' | 'ask' | 'keep'; reason: string; trigger: 'threshold' | 'exit' }) => void) => () => void;
     onChunk: (cb: (payload: { delta: string }) => void) => () => void;
   };
+  sou: {
+    open: (projectId: string) => Promise<boolean>;
+    purge: (projectId: string) => Promise<boolean>;
+  };
+  projects: {
+    onUpdated: (cb: (payload: unknown) => void) => () => void;
+    onOpen: (cb: (projectId: string) => void) => () => void;
+  };
 }
 
 declare global {
