@@ -1,5 +1,5 @@
 import type Store from 'electron-store';
-import type { Todo, Group, AiProposal, AiChatMessage, AiChatResult, AiProjectAction, ProjectPayload } from '@hengsch/shared-types';
+import type { Todo, Group, AiProposal, AiChatMessage, AiChatResult, AiProjectAction, ProjectAiSnapshot, ProjectPayload } from '@hengsch/shared-types';
 import { buildProjectSnapshot } from '@hengsch/shared-logic';
 import { stageProposal, stageProposalBatch, applyProposal, STAGE_BATCH_MAX, type AiDataContext } from './ai-tools';
 
@@ -9,6 +9,7 @@ export interface ProjectAiChatResult {
   reply: string;
   actions: AiProjectAction[];
   snapshotUpdatedAt: number;
+  snapshot: ProjectAiSnapshot;
   error?: string;
 }
 
@@ -703,7 +704,7 @@ export async function runProjectAiChat(options: {
   const snapshot = buildProjectSnapshot(scoped, 30, 5);
   const snapshotUpdatedAt = projectSnapshotUpdatedAt(scoped, selectedIds);
   const settings = storeRef ? readAiSettings(storeRef) : DEFAULT_SETTINGS;
-  if (!settings.apiKey) return { reply: '', actions: [], snapshotUpdatedAt, error: '未配置 AI：请先在设置里填入 DeepSeek API key' };
+  if (!settings.apiKey) return { reply: '', actions: [], snapshotUpdatedAt, snapshot, error: '未配置 AI：请先在设置里填入 DeepSeek API key' };
   const history = (options.messages ?? []).slice(-20).map((message) => ({ role: message.role, content: message.content.slice(0, 4000) }));
   const system = [
     '你是 HengSch 的项目小SOU。只输出一个 JSON 对象，不要 Markdown 代码块。',
@@ -742,10 +743,10 @@ export async function runProjectAiChat(options: {
       }
     }
     const parsed = parseProjectReply(text);
-    return { ...parsed, snapshotUpdatedAt };
+    return { ...parsed, snapshotUpdatedAt, snapshot };
   } catch (error) {
     const message = (error as Error)?.name === 'AbortError' ? '已停止生成' : error instanceof Error ? error.message : '项目 AI 服务异常';
-    return { reply: '', actions: [], snapshotUpdatedAt, error: message };
+    return { reply: '', actions: [], snapshotUpdatedAt, snapshot, error: message };
   } finally {
     clearTimeout(timer);
     if (activeProjectRuns.get(runKey) === controller) activeProjectRuns.delete(runKey);

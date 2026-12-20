@@ -3127,6 +3127,10 @@ body:has(.ai-drawer.open) .modal-overlay {
 .sou-message b, .sou-proposal strong, .sou-result strong { display: block; font-size: 12px; }
 .sou-message p, .sou-proposal p, .sou-result p { margin: 5px 0 0; white-space: pre-wrap; font-size: 13px; line-height: 1.45; }
 .sou-proposal { border-color: #b3cdb7; background: #f0f7f0; }
+.sou-proposal-meta { color: #68736b; font-size: 11px !important; }
+.sou-proposal-basis { margin-top: 7px; color: #526057; font-size: 11px; }
+.sou-proposal-basis summary { cursor: pointer; }
+.sou-proposal-basis ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.45; }
 .sou-result.reverted { background: #eef3ed; }
 .sou-result.stale { background: #f5f0ea; }
 .sou-history { margin-top: 10px; }

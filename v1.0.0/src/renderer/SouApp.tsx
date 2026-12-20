@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 interface SouMessage { role: 'user' | 'assistant' | 'system'; content: string; createdAt?: number }
-interface SouProposal { id: string; actions: unknown[]; snapshotUpdatedAt: number; createdAt: number; status: 'pending' | 'applied' | 'stale' | 'reverted' | 'undo_failed'; undoId?: string; result?: string; question?: string }
+interface SouSnapshotProject { id: string; name: string; status: string; progress: number; summary?: string }
+interface SouProposal { id: string; actions: unknown[]; snapshotUpdatedAt: number; projectIds?: string[]; snapshot?: { projects?: SouSnapshotProject[] }; createdAt: number; status: 'pending' | 'applied' | 'stale' | 'reverted' | 'undo_failed'; undoId?: string; result?: string; question?: string }
 interface SouSession { projectId: string; messages: SouMessage[]; draft: string; pendingProposals: SouProposal[]; scopeProjectIds: string[]; unread: number; updatedAt: number }
 interface ProjectChoice { id: string; name: string; status: string; progress: number }
 interface ProjectAiResult { reply: string; actions: unknown[]; snapshotUpdatedAt: number; error?: string }
+interface SouProjectsPayload { projects?: Array<{ id: string; name?: string; status?: string; deleted?: boolean }>; milestones?: Array<{ id: string; projectId: string; deleted?: boolean }> }
 
 declare global {
   interface Window {
@@ -21,6 +23,7 @@ declare global {
       undoProposal: (undoId: string) => Promise<{ ok: boolean; error?: string }>;
       viewProject: (projectId: string) => Promise<boolean>;
       onProject: (cb: (projectId: string) => void) => () => void;
+      onProjectsUpdated: (cb: (payload: unknown) => void) => () => void;
     };
   }
 }
@@ -43,12 +46,34 @@ function normalizeSession(value: unknown, projectId: string): SouSession {
   };
 }
 
+function formatDateTime(value?: number): string {
+  return value ? new Date(value).toLocaleString('zh-CN', { hour12: false }) : '未知时间';
+}
+
+function proposalTouchesBlockedProject(proposal: SouProposal, currentProjectId: string, payload: SouProjectsPayload): boolean {
+  const ids = new Set<string>([currentProjectId]);
+  for (const action of proposal.actions) {
+    if (!action || typeof action !== 'object') continue;
+    const candidate = action as { projectId?: unknown; milestoneId?: unknown };
+    if (typeof candidate.projectId === 'string') ids.add(candidate.projectId);
+    if (typeof candidate.milestoneId === 'string') {
+      const milestone = payload.milestones?.find((item) => item.id === candidate.milestoneId);
+      if (milestone) ids.add(milestone.projectId);
+    }
+  }
+  return [...ids].some((id) => {
+    const project = payload.projects?.find((item) => item.id === id);
+    return !project || project.deleted === true || project.status === 'archived';
+  });
+}
+
 export function SouApp(): JSX.Element {
   const [projectId, setProjectId] = useState(() => window.souAPI.getProjectId());
   const [session, setSession] = useState<SouSession>(() => EMPTY_SESSION(projectId));
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [loadError, setLoadError] = useState(false);
   const [projectChoices, setProjectChoices] = useState<ProjectChoice[]>([]);
   const [scopeSearch, setScopeSearch] = useState('');
   const [scopeOpen, setScopeOpen] = useState(false);
@@ -75,9 +100,11 @@ export function SouApp(): JSX.Element {
     setLoading(true);
     void window.souAPI.getSession(id).then((value) => {
       setSession(normalizeSession(value, id));
+      setLoadError(false);
       setLoading(false);
     }).catch(() => {
-      setSession(EMPTY_SESSION(id));
+      setSession((current) => current.projectId === id ? current : EMPTY_SESSION(id));
+      setLoadError(true);
       setNotice('会话恢复失败，草稿未被覆盖');
       setLoading(false);
     });
@@ -119,6 +146,21 @@ export function SouApp(): JSX.Element {
       document.removeEventListener('keydown', closeOnEscape);
     };
   }, [scopeOpen]);
+
+  useEffect(() => window.souAPI.onProjectsUpdated((value) => {
+    const payload = value && typeof value === 'object' ? value as SouProjectsPayload : {};
+    loadProjects();
+    setSession((current) => {
+      const nextProposals = current.pendingProposals.map((proposal) => proposal.status === 'pending' && proposalTouchesBlockedProject(proposal, current.projectId, payload)
+        ? { ...proposal, status: 'stale' as const, result: '项目已删除或归档，提案已失效，请恢复项目或重新发送' }
+        : proposal);
+      if (nextProposals.every((proposal, index) => proposal === current.pendingProposals[index])) return current;
+      const next = { ...current, pendingProposals: nextProposals, updatedAt: Date.now() };
+      void window.souAPI.saveSession(current.projectId, next).catch(() => setNotice('提案状态保存失败，当前结果仍保留在窗口内'));
+      setNotice('项目状态已变化，相关提案已置灰，请重新发送');
+      return next;
+    });
+  }), [projectId]);
 
   const title = useMemo(() => projectId ? `项目 · ${projectId}` : '项目小SOU', [projectId]);
   const isGenerating = Boolean(generating[projectId]);
@@ -225,7 +267,7 @@ export function SouApp(): JSX.Element {
         <div className="sou-window-drag"><span className="section-kicker">SOU</span><h1>小SOU</h1><p>{title}</p></div>
         <button type="button" className="sou-window-close" onClick={() => void window.souAPI.close()} aria-label="关闭小SOU">×</button>
       </header>
-      <section className="sou-window-notice" aria-live="polite">{notice || '项目会话按项目分别保存。提案确认后才会写入。'}{retryQuestion && !busy && !isGenerating ? <button type="button" className="sou-retry" onClick={retry}>重试</button> : null}</section>
+      <section className="sou-window-notice" aria-live="polite">{notice || '项目会话按项目分别保存。提案确认后才会写入。'}{loadError ? <button type="button" className="sou-retry" onClick={() => load(projectId)}>重新恢复</button> : null}{retryQuestion && !busy && !isGenerating ? <button type="button" className="sou-retry" onClick={retry}>重试</button> : null}</section>
       <section ref={scopeRef} className="sou-scope" aria-label="项目提问范围">
         <button type="button" className="sou-scope-toggle" onClick={() => setScopeOpen((open) => !open)}>{scopeLabel}⌄</button>
         {scopeOpen && <div className="sou-scope-popover">
@@ -236,7 +278,7 @@ export function SouApp(): JSX.Element {
       </section>
       <section className="sou-window-messages" aria-label="小SOU会话">
         {loading ? <p className="desktop-project-empty">正在恢复会话…</p> : session.messages.length ? session.messages.map((message, index) => <article className={`sou-message ${message.role}`} key={`${message.role}-${index}`}><b>{message.role === 'user' ? '你' : '小SOU'}</b><p>{message.content}</p></article>) : <p className="desktop-project-empty">先写下想了解或要更新的项目问题。</p>}
-        {pending.map((proposal) => { const indexes = selectedActions[proposal.id] ?? proposal.actions.map((_, index) => index); return <article className="sou-proposal" key={proposal.id}><strong>待确认提案 · {indexes.length}/{proposal.actions.length} 条动作</strong><p>依据 {scopeLabel} 的最新快照生成，确认前不会写入。</p><ol className="sou-action-list">{proposal.actions.map((action, index) => <li key={index}><label><input type="checkbox" checked={indexes.includes(index)} onChange={() => setSelectedActions((current) => ({ ...current, [proposal.id]: indexes.includes(index) ? indexes.filter((item) => item !== index) : [...indexes, index] }))} /><span>{typeof action === 'object' && action && 'type' in action ? String((action as { type: unknown }).type) : '项目动作'}</span></label></li>)}</ol><div className="sou-proposal-actions"><button type="button" disabled={busy || !indexes.length} onClick={() => apply(proposal)}>确认应用</button><button type="button" disabled={busy} onClick={() => persist({ ...session, pendingProposals: session.pendingProposals.map((item) => item.id === proposal.id ? { ...item, status: 'stale' as const, result: '用户取消' } : item) }, projectId, true)}>取消</button></div></article>; })}
+        {pending.map((proposal) => { const indexes = selectedActions[proposal.id] ?? proposal.actions.map((_, index) => index); const snapshotProjects = proposal.snapshot?.projects ?? []; const scopeCount = proposal.projectIds?.length ?? (selectedScope.length || 1); return <article className="sou-proposal" key={proposal.id}><strong>待确认提案 · {indexes.length}/{proposal.actions.length} 条动作</strong><p className="sou-proposal-meta">生成于 {formatDateTime(proposal.createdAt)} · 参考 {scopeCount} 个项目 · 资料快照 {formatDateTime(proposal.snapshotUpdatedAt)}</p><details className="sou-proposal-basis"><summary>查看生成依据</summary>{snapshotProjects.length ? <ul>{snapshotProjects.map((snapshotProject) => <li key={snapshotProject.id}><b>{snapshotProject.name}</b> · {snapshotProject.status} · {snapshotProject.progress}%{snapshotProject.summary ? ` · ${snapshotProject.summary}` : ''}</li>)}</ul> : <p>未保存可展开的项目快照。</p>}</details><ol className="sou-action-list">{proposal.actions.map((action, index) => <li key={index}><label><input type="checkbox" checked={indexes.includes(index)} onChange={() => setSelectedActions((current) => ({ ...current, [proposal.id]: indexes.includes(index) ? indexes.filter((item) => item !== index) : [...indexes, index] }))} /><span>{typeof action === 'object' && action && 'type' in action ? String((action as { type: unknown }).type) : '项目动作'}</span></label></li>)}</ol><div className="sou-proposal-actions"><button type="button" disabled={busy || !indexes.length} onClick={() => apply(proposal)}>确认应用</button><button type="button" disabled={busy} onClick={() => persist({ ...session, pendingProposals: session.pendingProposals.map((item) => item.id === proposal.id ? { ...item, status: 'stale' as const, result: '用户取消' } : item) }, projectId, true)}>取消</button></div></article>; })}
         {history.length ? <details className="sou-history"><summary>历史提案（{history.length}）</summary>{history.map((proposal) => <article className={`sou-result ${proposal.status}`} key={proposal.id}><strong>{proposal.status === 'applied' ? '已确认' : proposal.status === 'reverted' ? '已撤销' : proposal.status === 'undo_failed' ? '撤销失败' : '提案失效'}</strong><p>{proposal.result || '状态已记录。'}</p>{proposal.status === 'applied' && <div className="sou-proposal-actions"><button type="button" disabled={busy} onClick={() => undo(proposal)}>撤销</button><button type="button" onClick={() => void window.souAPI.viewProject(projectId)}>查看项目</button></div>}{proposal.status !== 'applied' && <div className="sou-proposal-actions"><button type="button" onClick={() => void window.souAPI.viewProject(projectId)}>查看项目</button>{proposal.question && <button type="button" disabled={busy || isGenerating} onClick={() => retryProposal(proposal)}>重新发送</button>}</div>}</article>)}</details> : null}
       </section>
       <form className="sou-window-input" onSubmit={(event) => { event.preventDefault(); send(); }}>

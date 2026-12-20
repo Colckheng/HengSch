@@ -706,6 +706,10 @@ ipcMain.handle('store:set', (_, key: string, value: unknown) => {
     store.set(key, todos);
     if (!isDeepStrictEqual(todos, value) && mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('sync:merged', { todos, groups });
   } else store.set(key, value);
+  if (key === 'projects' && value && typeof value === 'object' && !Array.isArray(value)) {
+    const sou = getSouWindow();
+    if (sou && !sou.isDestroyed()) sou.webContents.send('sou:projects-updated', value);
+  }
   return undefined;
 });
 
@@ -974,6 +978,8 @@ function persistSouResult(projectId: string, projectIds: string[], question: str
       id: `sou_proposal_${randomUUID()}`,
       actions: result.actions,
       snapshotUpdatedAt: result.snapshotUpdatedAt,
+      projectIds: [...new Set(projectIds)].slice(0, 6),
+      snapshot: result.snapshot,
       question: question.slice(0, 8000),
       createdAt: Date.now(),
       status: 'pending'
@@ -997,6 +1003,25 @@ function projectUpdatedAt(payload: ProjectPayload, projectIds: string[]): number
     ...payload.milestones.filter((milestone) => selected.has(milestone.projectId)).map((milestone) => milestone.updatedAt ?? 0),
     ...payload.logs.filter((log) => selected.has(log.projectId)).map((log) => log.updatedAt ?? 0)
   );
+}
+
+function souActionProjectIds(payload: ProjectPayload, actions: AiProjectAction[], fallbackProjectId: string): Set<string> {
+  const ids = new Set<string>([fallbackProjectId]);
+  for (const action of actions) {
+    if ('projectId' in action && typeof action.projectId === 'string') ids.add(action.projectId);
+    if ('milestoneId' in action && typeof action.milestoneId === 'string') {
+      const milestone = payload.milestones.find((item) => item.id === action.milestoneId);
+      if (milestone) ids.add(milestone.projectId);
+    }
+  }
+  return ids;
+}
+
+function souProposalBlockedByProjectState(payload: ProjectPayload, actions: AiProjectAction[], fallbackProjectId: string): boolean {
+  return [...souActionProjectIds(payload, actions, fallbackProjectId)].some((id) => {
+    const project = payload.projects.find((item) => item.id === id);
+    return !project || project.deleted === true || project.status === 'archived';
+  });
 }
 
 function readProjectPayload(): ProjectPayload {
@@ -1088,13 +1113,22 @@ ipcMain.handle('sou:proposal:apply', (event, payload: unknown) => {
   const current = readProjectPayload();
   const actions = body.actions as AiProjectAction[];
   const projectIds = [body.projectId, ...(Array.isArray(body.projectIds) ? body.projectIds.filter(validSouProjectId) : [])];
+  if (souProposalBlockedByProjectState(current, actions, body.projectId)) {
+    return { ok: false, error: '项目已删除或归档，提案已失效，请恢复项目或重新发送' };
+  }
   if (projectUpdatedAt(current, projectIds) !== body.snapshotUpdatedAt) return { ok: false, error: '项目已被其他来源更新，提案已失效，请重新询问' };
   const before = JSON.parse(JSON.stringify(current)) as ProjectPayload;
-  let next = applyProjectActions(current, actions, {
-    now: Date.now(),
-    deviceId: 'sou',
-    newId: () => `sou_${randomUUID()}`
-  });
+  let next: ProjectPayload;
+  try {
+    next = applyProjectActions(current, actions, {
+      now: Date.now(),
+      deviceId: 'sou',
+      newId: () => `sou_${randomUUID()}`
+    });
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : '提案动作校验失败';
+    return { ok: false, error: `${reason}，提案已失效，请重新发送` };
+  }
   const now = Date.now();
   const targetIds = new Set<string>();
   for (const action of actions) {
@@ -1123,6 +1157,8 @@ ipcMain.handle('sou:proposal:apply', (event, payload: unknown) => {
   const undoId = randomUUID();
   souUndoRecords.set(undoId, { projectId: body.projectId, projectIds, before, afterUpdatedAt: projectUpdatedAt(next, projectIds), expiresAt: now + 10 * 60_000 });
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('projects:updated', next);
+  const sou = getSouWindow();
+  if (sou && !sou.isDestroyed()) sou.webContents.send('sou:projects-updated', next);
   return { ok: true, undoId, applied: body.actions.length, state: next };
 });
 
@@ -1142,6 +1178,8 @@ ipcMain.handle('sou:proposal:undo', (event, undoId: unknown) => {
   store.set('projects', restored);
   souUndoRecords.delete(undoId);
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('projects:updated', restored);
+  const sou = getSouWindow();
+  if (sou && !sou.isDestroyed()) sou.webContents.send('sou:projects-updated', restored);
   return { ok: true, state: restored };
 });
 

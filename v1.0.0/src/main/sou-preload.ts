@@ -17,6 +17,11 @@ contextBridge.exposeInMainWorld('souAPI', {
     ipcRenderer.on('sou:project', handler);
     return () => ipcRenderer.removeListener('sou:project', handler);
   },
+  onProjectsUpdated: (cb: (payload: unknown) => void) => {
+    const handler = (_event: unknown, payload: unknown) => cb(payload);
+    ipcRenderer.on('sou:projects-updated', handler);
+    return () => ipcRenderer.removeListener('sou:projects-updated', handler);
+  },
   onChunk: (cb: (payload: { delta: string }) => void) => {
     const handler = (_event: unknown, payload: { delta: string }) => cb(payload);
     ipcRenderer.on('sou:chunk', handler);
