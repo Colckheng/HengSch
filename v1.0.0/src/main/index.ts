@@ -905,7 +905,11 @@ function sanitizeChatMessages(messages: unknown): AiChatMessage[] {
 
 ipcMain.handle('ai:chat', async (event, messages: unknown) => {
   assertMainWindowSender(event);
-  const processNames = await listProcessDisplayNames();
+  // 进程枚举属于辅助上下文，不能阻塞 AI 首包。系统负载较高或 tasklist 暂停时回退为空列表。
+  const processNames = await Promise.race([
+    listProcessDisplayNames(),
+    new Promise<string[]>(resolve => setTimeout(() => resolve([]), 1_500))
+  ]);
   return runAiChat({ messages: sanitizeChatMessages(messages), processNames });
 });
 

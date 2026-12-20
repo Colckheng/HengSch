@@ -114,7 +114,7 @@ export function ProjectProvider({ children }: { children: ReactNode }): JSX.Elem
 
   useEffect(() => {
     if (!state.isInitialized) return;
-    void window.electronAPI.store.set('projects', { projects: state.projects, milestones: state.milestones, logs: state.logs });
+    void window.electronAPI.store.set('projects', { projects: state.projects, milestones: state.milestones, logs: state.logs }).catch(() => undefined);
   }, [state.isInitialized, state.projects, state.milestones, state.logs]);
 
   const addProject = useCallback<ProjectContextValue['addProject']>((input) => {
