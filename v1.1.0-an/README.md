@@ -83,7 +83,7 @@ cd v1.1.0-an\android
 $env:JAVA_HOME = "D:\Java\jdk-17"    # 与 android/gradle.properties 的 installations.paths 保持一致
 .\gradlew.bat assembleRelease
 # 产物：android\app\build\outputs\apk\release\app-release.apk
-# 交付时重命名为 HengSch-Todo-v1.1.0.apk
+# 当前构建记录：docs/evidence/mobile-enhancements/android-apk-2026-12-21.md
 ```
 
 > 若 Maven Central 不可达导致 `generateReleaseLintModel` 拉 robolectric 依赖失败，可先跳过 lint 任务打包（不影响产物）：

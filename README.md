@@ -93,7 +93,7 @@ HengSch Todo 不是一个「打开就写、关掉就忘」的清单工具。它�
 |---|---|---|---|---|
 | **桌面** | `v1.0.0/` | `1.1.0`（`v1.0.0/package.json`） | Electron 30 · React 18 · Vite 5 · TypeScript · electron-builder（NSIS x64） | 可用：待办 / 分组 / 小窗贴边 / 进程监测 / 纸片提醒 / AI 管家 / SFTP 同步 |
 | **Web** | `v1.1.0-web/` | `1.1.0`（`v1.1.0-web/package.json`） | Vite 5 · React 18 · TypeScript · vite-plugin-pwa | 可用：Swiss UI · PWA · HTTP 同步 · 响应式 |
-| **移动** | `v1.1.0-an/` | `app.json` = `1.1.0`（包 `package.json` 为 Expo 占位 `0.0.1`） | Expo 51 · RN 0.74.5 · React 18.2 · expo-notifications | 可用：待办 / 分组 / 项目栏目 / 项目详情 / HTTP 同步 / 本机提醒 / 左滑手势 / Android 小组件；循环续期已统一为“完成即续期”，项目栏目源码与 Web 导出通过，真实设备验收仍未执行 |
+| **移动** | `v1.1.0-an/` | `app.json` = `1.1.0`（包 `package.json` 为 Expo 占位 `0.0.1`） | Expo 51 · RN 0.74.5 · React 18.2 · expo-notifications | 可用：待办 / 分组 / 项目栏目 / 项目详情 / HTTP 同步 / 本机提醒 / 左滑手势 / Android 小组件；循环续期已统一为“完成即续期”，源码、Web 导出和 Android release APK 均已生成，真实设备验收仍未执行 |
 | **同步桥** | `services/sync-bridge/` | `1.0.0`（private） | Node ≥18 · 零依赖 HTTP 网关 | 可用：提供 systemd 单元与部署文档，自行部署 |
 
 > 项目进度使用独立 `projects.json`，与 `sync.json` 完全分离；旧版客户端写同步不会覆盖项目数据。设计与 AI 接口见 `docs/plans/2026-12-04-project-progress-ai.md`。
