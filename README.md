@@ -4,6 +4,18 @@
 
 [![license](https://img.shields.io/badge/license-ISC-blue.svg)](https://opensource.org/licenses/ISC)
 
+**下载 v1.1.0**：[Windows 安装包](https://github.com/Colckheng/HengSch/releases/download/v1.1.0/HengSch.Todo.Setup.1.1.0.exe) · [Android APK](https://github.com/Colckheng/HengSch/releases/download/v1.1.0/HengSch-Todo-v1.1.0.apk) · [更新说明](https://github.com/Colckheng/HengSch/releases/tag/v1.1.0)
+
+> 请下载 v1.1.0。v2.0.0 是 2026 年 4 月的旧版本，只是版本号更大。Web 端没有公共站点，需要[自行部署](docs/deployment.md)。
+
+![到点提醒：把纸片揉成团，丢进纸篓](docs/assets/readme/paper-reminder.gif)
+
+*到点纸片提醒的交互演示。它和 AI 待办管家都在 v1.1.0 之后加入，目前需[从源码运行](#快速开始)。*
+
+![Web 端待办列表](docs/assets/readme/web-tasks.png)
+
+*Web 端待办列表。*
+
 ---
 
 ## 这是什么 / 解决什么问题
